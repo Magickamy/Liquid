@@ -255,6 +255,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                     val search = stringResource(R.string.search)
                     val favorites = stringResource(R.string.favorites)
                     val podcasts = stringResource(R.string.podcasts_title)
+                    val apps = stringResource(R.string.home_all_apps)
                     MinimalIconButton(Icons.Default.Movie, movies, "home-nav-movies", track(movies)) { go(AppScreens.Movies.route) }
                     MinimalIconButton(Icons.Default.Tv, series, "home-nav-series", track(series)) { go(AppScreens.Series.route) }
                     MinimalIconButton(Icons.Default.LiveTv, live, "home-nav-live", track(live)) { go(AppScreens.LiveTv.route) }
@@ -262,6 +263,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                     MinimalIconButton(Icons.Default.Favorite, favorites, "home-nav-favorites", track(favorites)) { go(AppScreens.Favorites.route) }
                     MinimalIconButton(Icons.Default.Podcasts, podcasts, "home-nav-podcasts", track(podcasts)) { go(AppScreens.Podcasts.route) }
                     Spacer(Modifier.width(6.dp))
+                    MinimalIconButton(Icons.Default.Apps, apps, "home-nav-apps", track(apps), onClick = onApps)
                     MinimalIconButton(Icons.Default.AutoAwesome, gemini, "home-nav-gemini", track(gemini)) { GeminiLauncher.open(context) }
                     MinimalIconButton(Icons.Default.Notifications, notifications, "home-nav-notifications",
                         track(notifications), badge = updateState.release != null) { showNotifications = true }
