@@ -85,7 +85,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -140,6 +142,8 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val context = LocalContext.current
     val audioPlayer: AudioPlayerViewModel = viewModel()
     val audioState by audioPlayer.state.collectAsState()
+    var bannerHeight by remember { mutableStateOf(190.dp) }
+    val density = LocalDensity.current
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
     val slides = bannerViewModel.slides
@@ -196,9 +200,12 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
                                 isPlaying = audioState.isPlaying,
                                 onToggle = audioPlayer::togglePlayPause,
                                 onOpen = { navController.navigate(AppScreens.AudioPlayer.route) },
-                                modifier = Modifier.width(if (isTv) 250.dp else 190.dp),
+                                modifier = Modifier.width(bannerHeight),
                             )
-                            Box(Modifier.weight(1f)) {
+                            Box(Modifier.weight(1f).onSizeChanged { size ->
+                                val measuredHeight = with(density) { size.height.toDp() }
+                                if (measuredHeight != bannerHeight) bannerHeight = measuredHeight
+                            }) {
                                 HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
                             }
                         }
