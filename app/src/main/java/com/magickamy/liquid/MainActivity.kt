@@ -372,11 +372,6 @@ fun MainScreen(
             Box(modifier = Modifier.padding(innerPadding)) {
                 // Pass theme settings and font settings callback to navigation
                 AppNavigation(navController, onThemeSettingsChanged, onFontSettingsChanged)
-                if (configuration.screenWidthDp >= 560) {
-                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) {
-                        MiniAudioCapsule(navController)
-                    }
-                }
             }
         }
     }
