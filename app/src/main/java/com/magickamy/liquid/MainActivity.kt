@@ -76,7 +76,6 @@ import com.google.accompanist.systemuicontroller.rememberSystemUiController
 import com.magickamy.liquid.navigation.AppNavigation
 import com.magickamy.liquid.navigation.AppScreens
 import com.magickamy.liquid.navigation.BottomNavigationBar
-import com.magickamy.liquid.navigation.MiniAudioCapsule
 import com.magickamy.liquid.navigation.SidebarNavigation
 import com.magickamy.liquid.ui.theme.DarkNamaTheme
 import com.magickamy.liquid.ui.theme.LocalVisualStyle
