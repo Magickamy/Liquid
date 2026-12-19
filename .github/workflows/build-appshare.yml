@@ -144,6 +144,32 @@ jobs:
           fi
           exit "$result"
 
+      - name: Verify APK signature
+        shell: bash
+        env:
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/full/release/app-universal-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" > signature.txt
+
+          EXPECTED_CERT="$(keytool -exportcert -keystore app/keystore.jks \
+            -storepass "$KEY_STORE_PASSWORD" -alias "$KEY_ALIAS" \
+            | openssl x509 -noout -fingerprint -sha256 \
+            | cut -d= -f2 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          ACTUAL_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {
+            gsub(":", "", $2); print tolower($2); exit
+          }' signature.txt)"
+          if [[ -z "$ACTUAL_CERT" || "$ACTUAL_CERT" != "$EXPECTED_CERT" ]]; then
+            echo "::error::APK certificate does not match the configured permanent release keystore."
+            exit 1
+          fi
+          echo "APK signature matches the configured permanent release certificate."
+
       - name: Rename APK
         run: |
           mkdir -p release
