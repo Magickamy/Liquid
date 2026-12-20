@@ -183,10 +183,14 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
         // Room for the slider on a phone: the screen minus status bar, header and gaps.
         val landscape = maxWidth >= 560.dp
         val headerHeight = if (landscape) 62.dp else 104.dp
-        val heroRoom = maxHeight - statusTop - headerHeight - 28.dp
+        val topReduction = if (!isTv && landscape) 25.dp else 0.dp
+        val heroRoom = maxHeight - statusTop + topReduction - headerHeight - 28.dp
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = (if (isTv) 16.dp else 6.dp) + statusTop, bottom = 40.dp),
+            contentPadding = PaddingValues(
+                top = (if (isTv) 16.dp else 6.dp) + statusTop - topReduction,
+                bottom = 40.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(if (isTv) 18.dp else 8.dp)
         ) {
             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
