@@ -107,7 +107,7 @@ fun AudioPlayerScreen(
                 EmptyPlayerCard(state.connected, state.error, onBack)
             }
         } else if (landscapeLayout) {
-            val compactControlsHeight = 165.dp
+            val compactControlsHeight = 312.dp
             Row(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
