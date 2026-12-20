@@ -143,7 +143,6 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val audioPlayer: AudioPlayerViewModel = viewModel()
     val audioState by audioPlayer.state.collectAsState()
     var bannerHeight by remember { mutableStateOf(190.dp) }
-    val density = LocalDensity.current
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
     val slides = bannerViewModel.slides
@@ -207,11 +206,8 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
                                 buttonInsideArtwork = !isTv,
                                 modifier = Modifier.width(bannerHeight),
                             )
-                            Box(Modifier.weight(1f).onSizeChanged { size ->
-                                val measuredHeight = with(density) { size.height.toDp() }
-                                if (measuredHeight != bannerHeight) bannerHeight = measuredHeight
-                            }) {
-                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
+                            Box(Modifier.weight(1f)) {
+                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom, onHeroHeightChanged = { bannerHeight = it })
                             }
                         }
                     } else {
