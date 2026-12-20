@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MusicNote
@@ -139,9 +138,8 @@ fun AudioPlayerScreen(
                                 BoxWithConstraints {
                                     QueueCard(
                                         entry = entry,
-                                        modifier = Modifier.size(minOf(104.dp, maxHeight)),
+                                        modifier = Modifier.size(minOf(208.dp, maxHeight)),
                                         onClick = { viewModel.playQueuedTrack(entry.track.mediaId) },
-                                        onRemove = { viewModel.removeQueueItem(entry.queueId) },
                                     )
                                 }
                             }
@@ -221,7 +219,7 @@ private fun PlayerInfoPanel(
         modifier = modifier.widthIn(max = 960.dp).fillMaxWidth()
             .liqueedSurface(RoundedCornerShape(34.dp), Liqueed.Frosted)
             .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.size(42.dp))
@@ -349,7 +347,7 @@ private fun EmptyPlayerCard(connected: Boolean, error: String?, onBack: () -> Un
 }
 
 @Composable
-private fun QueueCard(entry: AudioQueueEntry, modifier: Modifier = Modifier, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun QueueCard(entry: AudioQueueEntry, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
@@ -379,14 +377,6 @@ private fun QueueCard(entry: AudioQueueEntry, modifier: Modifier = Modifier, onC
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        IconButton(
-            onClick = onRemove,
-            modifier = Modifier.align(Alignment.TopEnd).size(30.dp)
-                .background(Color.Black.copy(alpha = 0.48f), CircleShape),
-        ) {
-            Icon(Icons.Default.Delete, contentDescription = "Remove from queue",
-                modifier = Modifier.size(15.dp), tint = Color.White)
-        }
     }
 }
 
