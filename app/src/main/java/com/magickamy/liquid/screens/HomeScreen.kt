@@ -832,13 +832,6 @@ private fun AudioArtworkGlowPanel(
     buttonInsideArtwork: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberInfiniteTransition(label = "audio-art-glow")
-    val pulse by transition.animateFloat(
-        initialValue = 0.18f,
-        targetValue = 0.62f,
-        animationSpec = infiniteRepeatable(animation = tween(2600), repeatMode = RepeatMode.Reverse),
-        label = "audio-art-glow-pulse",
-    )
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -858,14 +851,6 @@ private fun AudioArtworkGlowPanel(
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent, Color.Black.copy(alpha = 0.62f)))
             ))
-            Canvas(Modifier.fillMaxSize()) {
-                val radius = size.minDimension * 0.34f
-                val glow = 0.12f + pulse * 0.24f
-                drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, 0f))
-                drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, 0f))
-                drawCircle(Color.White.copy(alpha = glow), radius, Offset(0f, size.height))
-                drawCircle(Color.White.copy(alpha = glow), radius, Offset(size.width, size.height))
-            }
             if (buttonInsideArtwork) {
                 AudioArtworkPlayButton(isPlaying, onToggle, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
             }
