@@ -107,6 +107,7 @@ fun AudioPlayerScreen(
                 EmptyPlayerCard(state.connected, state.error, onBack)
             }
         } else if (landscapeLayout) {
+            val compactControlsHeight = 165.dp
             Row(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -118,7 +119,7 @@ fun AudioPlayerScreen(
                 ) {
                     PlayerInfoPanel(
                         state = state,
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 960.dp).height(164.dp),
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 960.dp).height(compactControlsHeight),
                         compact = true,
                         onAddToQueue = viewModel::addCurrentToQueue,
                         onToggle = viewModel::togglePlayPause,
@@ -138,7 +139,7 @@ fun AudioPlayerScreen(
                             items(upNext, key = { it.queueId }) { entry ->
                                 QueueCard(
                                     entry = entry,
-                                    modifier = Modifier.size(55.dp),
+                                    modifier = Modifier.size(compactControlsHeight / 3),
                                     onClick = { viewModel.playQueuedTrack(entry.track.mediaId) },
                                 )
                             }
