@@ -149,7 +149,7 @@ fun PodcastsScreen(
             if (folderPaths.isEmpty()) item {
                 EmptyPodcastState(stringResource(R.string.audio_no_music), stringResource(R.string.audio_folder_access_hint))
             }
-            items(childFolders, key = { "music-folder-$prefix\${it}" }) { folderName ->
+            items(childFolders, key = { "music-folder-$prefix${it}" }) { folderName ->
                 Row(
                     modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(16.dp), Liqueed.Control)
                         .clickable { currentFolderPath = if (currentFolderPath.isBlank()) folderName else "$currentFolderPath/$folderName" }
@@ -161,7 +161,7 @@ fun PodcastsScreen(
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            items(folderTracks, key = { "track-\${it.mediaId}" }) { track ->
+            items(folderTracks, key = { "track-${it.mediaId}" }) { track ->
                 MusicFolderTrackRow(track) { audioPlayer.playLibraryFolderTrack(track, folderTracks) }
             }
             audioState.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
@@ -195,7 +195,7 @@ fun PodcastsScreen(
                 EmptyPodcastState(stringResource(R.string.podcasts_library_empty_title), stringResource(R.string.podcasts_library_empty_hint))
             } else item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.subscriptions, key = { "subscription-\${it.feedKey}" }) { show ->
+                    items(state.subscriptions, key = { "subscription-${it.feedKey}" }) { show ->
                         PodcastLibrarySquareCard(show, onOpen = { viewModel.openShow(show) })
                     }
                 }
@@ -204,7 +204,7 @@ fun PodcastsScreen(
                 item { SectionHeading("History", state.history.size) }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(state.history, key = { "history-\${it.episode.episodeKey}" }) { historyItem ->
+                        items(state.history, key = { "history-${it.episode.episodeKey}" }) { historyItem ->
                             PodcastHistoryCard(historyItem) {
                                 audioPlayer.playPodcastEpisode(historyItem.episode, historyItem.show, listOf(historyItem.episode),
                                     if (historyItem.state.completed) 0L else historyItem.state.positionMs)
@@ -218,7 +218,7 @@ fun PodcastsScreen(
                 EmptyPodcastState(stringResource(R.string.podcasts_discover), stringResource(R.string.podcasts_discover_hint))
             } else item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.results, key = { "search-\${it.collectionId}" }) { result ->
+                    items(state.results, key = { "search-${it.collectionId}" }) { result ->
                         val feedUrl = result.feedUrl
                         PodcastSearchSquareCard(result, feedUrl != null && state.busyFeedUrl == feedUrl,
                             onOpen = { viewModel.openSearchResult(result) }, onDismiss = { viewModel.dismissRecommendation(result) })
@@ -228,7 +228,7 @@ fun PodcastsScreen(
             item { SectionHeading("Audiobooks", state.audiobooks.size) }
             if (state.audiobooks.isNotEmpty()) item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.audiobooks, key = { "audiobook-\${it.id}" }) { book ->
+                    items(state.audiobooks, key = { "audiobook-${it.id}" }) { book ->
                         AudiobookRecommendationCard(book, state.busyFeedUrl == book.rssUrl,
                             onOpen = { viewModel.openAudiobook(book) }, onDismiss = { viewModel.dismissAudiobook(book) })
                     }
