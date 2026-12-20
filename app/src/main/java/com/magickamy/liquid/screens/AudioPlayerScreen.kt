@@ -138,7 +138,7 @@ fun AudioPlayerScreen(
                             items(upNext, key = { it.queueId }) { entry ->
                                 QueueCard(
                                     entry = entry,
-                                    modifier = Modifier.size(208.dp),
+                                    modifier = Modifier.size(55.dp),
                                     onClick = { viewModel.playQueuedTrack(entry.track.mediaId) },
                                 )
                             }
