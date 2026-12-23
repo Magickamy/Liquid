@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Process
 import android.os.Process as AndroidProcess
 import android.util.LruCache
 import androidx.compose.runtime.getValue
