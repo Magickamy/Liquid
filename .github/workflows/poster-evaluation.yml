@@ -1,0 +1,36 @@
+name: Poster segmentation evaluation
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'app/src/main/java/com/magickamy/liquid/utils/PosterCutout.kt'
+      - 'tools/poster-evaluation/**'
+      - '.github/workflows/poster-evaluation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-poster-benchmark:
+    name: U2NetP synthetic poster benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install benchmark runtime
+        run: python -m pip install --disable-pip-version-check numpy pillow tflite-runtime==2.14.0
+      - name: Run poster segmentation benchmark
+        run: python tools/poster-evaluation/benchmark.py
+      - name: Upload benchmark images and metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: poster-segmentation-evaluation-${{ github.sha }}
+          path: tools/poster-evaluation/poster-evaluation-results/
+          if-no-files-found: error
+          retention-days: 14
