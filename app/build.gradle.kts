@@ -220,8 +220,6 @@ dependencies {
     implementation(libs.coil.compose)
     // Applies the Compose baseline profiles at install so the UI is not interpreted/JIT-compiled cold.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    // Lightweight on-device U²-NetP saliency inference for poster subject extraction.
-    implementation("org.tensorflow:tensorflow-lite:2.17.0")
     
     // ExoPlayer for video playback
     implementation("androidx.media3:media3-exoplayer:1.4.1")
