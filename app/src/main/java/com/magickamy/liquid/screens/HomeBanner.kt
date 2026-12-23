@@ -164,8 +164,8 @@ fun HomeBanner(
                         try { waitForUpOrCancellation() } finally { touching = false }
                     }
                 }) {
-                    // Liquid Glass leaves headroom above the panel for the cut-out to rise into.
-                    val headroom = if (liquid) 28.dp else 0.dp
+                    // No extra headroom is needed when showing the original poster.
+                    val headroom = 0.dp
                     HorizontalPager(state = pagerState,
                         contentPadding = PaddingValues(start = bannerPadding, end = bannerPadding, top = headroom),
                         pageSpacing = 8.dp, modifier = Modifier.fillMaxWidth().height(bannerHeight + headroom)) { page ->
@@ -278,7 +278,7 @@ private fun TvHomeBanner(
         val padding = if (liquid) 0.dp else maxOf(maxWidth * 0.14f, (maxWidth - 850.dp) / 2)
         val compact = maxWidth < 600.dp
         // Phones: a 16:9 panel (the artwork's own ratio), shortened only if the screen is too low.
-        val headroom = if (liquid) (if (touch) 20.dp else 48.dp) else 0.dp
+        val headroom = 0.dp
         val height = if (liquid && touch) {
             val ratioHeight = maxWidth * (9f / 16f)
             (if (maxHeight != null) minOf(ratioHeight, maxHeight - headroom - 28.dp) else ratioHeight).coerceAtLeast(140.dp)
