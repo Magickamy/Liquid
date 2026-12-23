@@ -30,6 +30,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: poster-segmentation-evaluation-${{ github.sha }}
-          path: tools/poster-evaluation/poster-evaluation-results/
+          path: poster-evaluation-results/
           if-no-files-found: error
           retention-days: 14
