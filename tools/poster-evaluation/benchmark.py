@@ -148,7 +148,7 @@ def run_real_posters(interpreter):
             "fullres-stretch-global": (image, infer(interpreter, image)),
             "fullres-aspect-letterbox": (image, infer_letterbox(interpreter, image)),
             "fullres-overlap-tiles": (image, infer_tiled(interpreter, image)),
-            "app-640x960-stretch-global": (image, infer(interpreter, app_image)),
+            "app-640x960-stretch-global": (image, np.asarray(Image.fromarray(infer(interpreter, app_image), "F").resize(image.size, Image.Resampling.BILINEAR), dtype=np.float32)),
         }
         row = {**item, "width":image.width, "height":image.height, "bytes":len(data), "variants":{}}
         for name, (canvas, probability) in variants.items():
