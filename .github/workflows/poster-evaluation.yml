@@ -2,7 +2,7 @@ name: Poster segmentation evaluation
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, 'fix/tv-rendering-performance']
     paths:
       - 'app/src/main/java/com/magickamy/liquid/utils/PosterCutout.kt'
       - 'tools/poster-evaluation/**'
