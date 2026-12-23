@@ -222,8 +222,6 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     // Lightweight on-device U²-NetP saliency inference for poster subject extraction.
     implementation("org.tensorflow:tensorflow-lite:2.17.0")
-    // On-device OCR for glyph-shaped poster text extraction.
-    implementation("com.google.mlkit:text-recognition:16.0.1")
     
     // ExoPlayer for video playback
     implementation("androidx.media3:media3-exoplayer:1.4.1")
