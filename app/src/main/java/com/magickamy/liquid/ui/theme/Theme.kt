@@ -362,6 +362,8 @@ private val liquidShapes = Shapes(
  */
 @Composable
 private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val isTv = remember(context) { DeviceUtils.isTv(context) }
     val hasWallpaper = settings.wallpaperVersion != 0L
 
     // Keep the adaptive backdrop local available to poster/hero components, but do not
@@ -372,7 +374,9 @@ private fun LiquidBackdrop(settings: ThemeSettings, content: @Composable () -> U
         // The background layers are the Liqueed backdrop: when the provider is connected in Settings,
         // glass surfaces sample them (blur and refraction). Everything else is drawn above, unsampled.
         LiqueedBackdropHost(
-            enabled = LiqueedSettings.params.backdrop,
+            // Live backdrop capture + per-surface blur/refraction is too expensive on TV GPUs.
+            // Keep the wallpaper and translucent glass styling, but use the lightweight material.
+            enabled = LiqueedSettings.params.backdrop && !isTv,
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             background = {
                 Box(Modifier.fillMaxSize().drawBehind {
