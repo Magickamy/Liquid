@@ -304,7 +304,10 @@ private fun TvHomeBanner(
                         delay(intervalMs)
                         if (pager.isScrollInProgress) continue // the user is swiping
                         if (pager.currentPage == Int.MAX_VALUE - 1) pager.scrollToPage(initialPage)
-                        else pager.animateScrollToPage(pager.currentPage + 1)
+                        // TV hero is decorative and non-focusable; avoid animating a full-screen
+                        // glass composition on every auto-advance. Touch devices keep the animation.
+                        else if (touch) pager.animateScrollToPage(pager.currentPage + 1)
+                        else pager.scrollToPage(pager.currentPage + 1)
                     }
                 }
                 if (liquid) LaunchedEffect(pager.currentPage, slides) {
