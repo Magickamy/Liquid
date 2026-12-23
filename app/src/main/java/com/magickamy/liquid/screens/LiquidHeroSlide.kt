@@ -56,13 +56,12 @@ import com.magickamy.liquid.data.model.HomeSlide
 import com.magickamy.liquid.ui.theme.Liqueed
 import com.magickamy.liquid.ui.theme.liqueedSurface
 import com.magickamy.liquid.utils.PosterCutout
-import com.magickamy.liquid.utils.DeviceUtils
 import androidx.compose.ui.res.stringResource
 import java.util.Locale
 
 /**
  * Liquid Glass hero: a translucent glass panel with the artwork behind it and the title on the
- * left. The poster's main subject is cut out on-device and stands large on the right, breaking
+ * left. The poster's main subject is extracted on-device and stands large on the right, breaking
  * out of the panel's top edge. Without the AI model the plain poster fades in instead.
  */
 @Composable
@@ -73,13 +72,10 @@ fun LiquidHeroSlide(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isTv = remember(context) { DeviceUtils.isTv(context) }
     val panel = RoundedCornerShape(28.dp)
-    // Subject segmentation is deliberately skipped on TV: the poster fallback avoids
-    // ML Kit CPU/memory pressure on low-powered TV hardware.
-    val cutoutState by produceState(CutoutState(isTv, null), slide.poster, isTv) {
-        value = if (isTv) CutoutState(true, null)
-        else CutoutState(true, PosterCutout.get(context, slide.poster)?.asImageBitmap())
+    // U²-NetP runs off the UI thread and caches each processed poster for reuse.
+    val cutoutState by produceState(CutoutState(false, null), slide.poster) {
+        value = CutoutState(true, PosterCutout.get(context, slide.poster)?.asImageBitmap())
     }
     val cutout = cutoutState.bitmap
     val appear by animateFloatAsState(
