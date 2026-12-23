@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install benchmark runtime
-        run: python -m pip install --disable-pip-version-check numpy pillow tflite-runtime==2.14.0
+        run: python -m pip install --disable-pip-version-check numpy==1.26.4 pillow tflite-runtime==2.14.0
       - name: Run poster segmentation benchmark
         run: python tools/poster-evaluation/benchmark.py
       - name: Upload benchmark images and metrics
