@@ -6,7 +6,7 @@ sealed interface HomeSlide {
     val title: String
     val backdrop: String
     val imdb: Double
-    /** Portrait poster (used for the subject cut-out and adaptive colors). */
+    /** Portrait poster (used by the hero slider and adaptive colors). */
     val poster: String
     val year: Int
     val genres: List<String>
