@@ -212,7 +212,7 @@ object PosterCutout {
             "Unexpected U²-NetP output shape: ${outputShape.contentToString()}"
         }
         val output = ByteBuffer.allocateDirect(outputCount * 4).order(ByteOrder.nativeOrder())
-        engine.runForMultipleInputsOutputs(arrayOf(input), hashMapOf(fusedIndex to output))
+        engine.runForMultipleInputsOutputs(arrayOf(input), hashMapOf<Int, Any>(fusedIndex to output))
         output.rewind()
 
         val saliency = FloatArray(outputCount)
