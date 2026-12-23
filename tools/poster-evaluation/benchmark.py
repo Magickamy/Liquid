@@ -83,6 +83,35 @@ def infer(interpreter, image):
     raw=(raw-raw.min())/max(float(raw.max()-raw.min()),1e-8)
     return np.asarray(Image.fromarray(raw.reshape(ih,iw), "F").resize(image.size, Image.Resampling.BILINEAR), dtype=np.float32)
 
+def infer_letterbox(interpreter, image):
+    detail = interpreter.get_input_details()[0]
+    ih, iw = detail["shape"][1:3]
+    fitted = image.copy()
+    fitted.thumbnail((iw, ih), Image.Resampling.BILINEAR)
+    canvas = Image.new("RGB", (iw, ih), (0, 0, 0))
+    left, top = (iw - fitted.width) // 2, (ih - fitted.height) // 2
+    canvas.paste(fitted, (left, top))
+    full = infer(interpreter, canvas)
+    crop = full[top:top + fitted.height, left:left + fitted.width]
+    return np.asarray(Image.fromarray(crop, "F").resize(image.size, Image.Resampling.BILINEAR), dtype=np.float32)
+
+def infer_tiled(interpreter, image, tile_size=480, overlap=160):
+    w, h = image.size
+    step = tile_size - overlap
+    xs = list(range(0, max(w - tile_size, 0) + 1, step))
+    ys = list(range(0, max(h - tile_size, 0) + 1, step))
+    if not xs or xs[-1] != max(w - tile_size, 0): xs.append(max(w - tile_size, 0))
+    if not ys or ys[-1] != max(h - tile_size, 0): ys.append(max(h - tile_size, 0))
+    accum = np.zeros((h, w), dtype=np.float32)
+    weights = np.zeros((h, w), dtype=np.float32)
+    for y in ys:
+        for x in xs:
+            crop = image.crop((x, y, x + tile_size, y + tile_size))
+            prediction = infer(interpreter, crop)
+            accum[y:y + tile_size, x:x + tile_size] += prediction
+            weights[y:y + tile_size, x:x + tile_size] += 1.0
+    return accum / np.maximum(weights, 1.0)
+
 def metric(pred, truth):
     p,t=pred.astype(bool),truth.astype(bool)
     tp=np.logical_and(p,t).sum(); fp=np.logical_and(p,~t).sum(); fn=np.logical_and(~p,t).sum()
@@ -97,21 +126,33 @@ def main():
     interpreter=Interpreter(model_path=str(model_file()), num_threads=2); interpreter.allocate_tensors()
     cases=[make_poster(i,100+i) for i in range(5)]
     thresholds=(.20,.30,.35,.40,.45,.50,.55,.60,.70)
-    results={t:[] for t in thresholds}; report={"model":"U2NetP","model_bytes":MODEL_BYTES,"cases":[]}
+    methods=("stretch-global","aspect-preserving-letterbox","overlapping-480px-tiles")
+    results={(m,t):[] for m in methods for t in thresholds}
+    report={"model":"U2NetP","model_bytes":MODEL_BYTES,"comparison":"global vs aspect-preserving vs overlapping tiles","cases":[]}
     for i,(poster,truth) in enumerate(cases):
         poster.save(OUT/f"poster-{i}.png")
         Image.fromarray(truth.astype(np.uint8)*255).save(OUT/f"ground-truth-{i}.png")
-        prob=infer(interpreter,poster)
-        Image.fromarray(np.uint8(np.clip(prob,0,1)*255)).save(OUT/f"raw-mask-{i}.png")
+        predictions={
+            "stretch-global": infer(interpreter,poster),
+            "aspect-preserving-letterbox": infer_letterbox(interpreter,poster),
+            "overlapping-480px-tiles": infer_tiled(interpreter,poster),
+        }
         row={"id":i,"type":["multi-person-dark-clothing","animal","motorcycle","product-with-thin-details","dog-with-thin-legs"][i]}
-        for t in thresholds:
-            s=metric(prob>=t,truth); results[t].append(s); row[f"threshold_{t:.2f}"]=s
+        for method,prob in predictions.items():
+            Image.fromarray(np.uint8(np.clip(prob,0,1)*255)).save(OUT/f"raw-mask-{i}-{method}.png")
+            row[method]={}
+            for t in thresholds:
+                s=metric(prob>=t,truth); results[(method,t)].append(s); row[method][f"threshold_{t:.2f}"]=s
         report["cases"].append(row)
-    report["thresholds"]=[]
-    for t,rows in results.items():
-        report["thresholds"].append({"threshold":t,**{f"mean_{k}":float(np.mean([r[k] for r in rows])) for k in ("iou","f1","precision","recall")}})
-    report["thresholds"].sort(key=lambda x:(x["mean_f1"],x["mean_iou"]),reverse=True)
+    report["ranked_configurations"]=[]
+    for (method,t),rows in results.items():
+        report["ranked_configurations"].append({
+            "method":method,"threshold":t,
+            **{f"mean_{k}":float(np.mean([r[k] for r in rows])) for k in ("iou","f1","precision","recall")}
+        })
+    report["ranked_configurations"].sort(key=lambda x:(x["mean_f1"],x["mean_iou"]),reverse=True)
     (OUT/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
-    print(json.dumps(report["thresholds"],indent=2)); print(f"Artifacts: {OUT.resolve()}")
+    print(json.dumps(report["ranked_configurations"][:12],indent=2))
+    print(f"Artifacts: {OUT.resolve()}")
 
 if __name__=="__main__": main()
