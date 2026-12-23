@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import androidx.compose.runtime.remember
 import com.magickamy.liquid.R
 import com.magickamy.liquid.data.model.HomeSlide
 import com.magickamy.liquid.ui.theme.Liqueed
