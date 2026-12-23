@@ -56,6 +56,7 @@ import com.magickamy.liquid.data.model.HomeSlide
 import com.magickamy.liquid.ui.theme.Liqueed
 import com.magickamy.liquid.ui.theme.liqueedSurface
 import com.magickamy.liquid.utils.PosterCutout
+import com.magickamy.liquid.utils.DeviceUtils
 import androidx.compose.ui.res.stringResource
 import java.util.Locale
 
@@ -72,10 +73,13 @@ fun LiquidHeroSlide(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
+    val isTv = remember(context) { DeviceUtils.isTv(context) }
     val panel = RoundedCornerShape(28.dp)
-    // done = finished trying; cutout = null means unavailable (fallback to the plain poster).
-    val cutoutState by produceState(CutoutState(false, null), slide.poster) {
-        value = CutoutState(true, PosterCutout.get(context, slide.poster)?.asImageBitmap())
+    // Subject segmentation is deliberately skipped on TV: the poster fallback avoids
+    // ML Kit CPU/memory pressure on low-powered TV hardware.
+    val cutoutState by produceState(CutoutState(isTv, null), slide.poster, isTv) {
+        value = if (isTv) CutoutState(true, null)
+        else CutoutState(true, PosterCutout.get(context, slide.poster)?.asImageBitmap())
     }
     val cutout = cutoutState.bitmap
     val appear by animateFloatAsState(
