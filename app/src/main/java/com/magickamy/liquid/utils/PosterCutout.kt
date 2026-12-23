@@ -3,8 +3,6 @@ package com.magickamy.liquid.utils
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.os.Process as AndroidProcess
 import android.util.LruCache
 import androidx.compose.runtime.getValue
@@ -29,14 +27,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /**
  * Lightweight, fully on-device poster subject extraction powered by U²-NetP.
  *
  * The 320px saliency model is downloaded once, SHA-256 verified and kept in app-private storage.
  * Inference, mask refinement and disk-cache writes run on a single background-priority worker.
- * ML Kit is not used for subject segmentation.
+ * No ML Kit components are used; only the local saliency model processes poster pixels.
  */
 object PosterCutout {
     private const val CACHE_VERSION = "u2netp-v1"
@@ -266,47 +263,7 @@ object PosterCutout {
         val foreground = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
         foreground.setPixels(resultPixels, 0, source.width, 0, 0, source.width, source.height)
 
-        // Preserve nearby poster lettering as glyph-shaped pixels, without retaining its box.
-        val bounds = alphaBounds(foreground) ?: return foreground
-        val textParts = runCatching { PosterTextMask.detect(source) }.getOrDefault(emptyList())
-        if (textParts.isEmpty()) return foreground
-        val composite = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(composite)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(foreground, 0f, 0f, paint)
-        val joinDistance = max(40f, max(source.width, source.height) * 0.14f)
-        textParts.forEach { part ->
-            val dx = max(0, max(bounds.left - (part.left + part.width),
-                part.left - (bounds.right + 1)))
-            val dy = max(0, max(bounds.top - (part.top + part.height),
-                part.top - (bounds.bottom + 1)))
-            if (sqrt((dx * dx + dy * dy).toFloat()) <= joinDistance) {
-                canvas.drawBitmap(part.bitmap, part.left.toFloat(), part.top.toFloat(), paint)
-            }
-        }
-        foreground.recycle()
-        return composite
-    }
-
-    private fun alphaBounds(bitmap: Bitmap): android.graphics.Rect? {
-        val width = bitmap.width
-        val height = bitmap.height
-        val pixels = IntArray(width * height)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        var left = width
-        var top = height
-        var right = -1
-        var bottom = -1
-        for (y in 0 until height) for (x in 0 until width) {
-            if ((pixels[y * width + x] ushr 24) > 24) {
-                left = min(left, x)
-                top = min(top, y)
-                right = max(right, x)
-                bottom = max(bottom, y)
-            }
-        }
-        return if (right < left || bottom < top) null
-        else android.graphics.Rect(left, top, right + 1, bottom + 1)
+        return foreground
     }
 
     private fun finish(raw: Bitmap?): Bitmap? {
