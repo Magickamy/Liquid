@@ -45,7 +45,6 @@ import com.magickamy.liquid.ui.theme.WallpaperSource
 import com.magickamy.liquid.ui.theme.WallpaperStore
 import com.magickamy.liquid.screens.NumberChoiceDialog
 import com.magickamy.liquid.utils.OnlineWallpaper
-import com.magickamy.liquid.utils.PosterCutout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -260,17 +259,6 @@ fun ThemeSettingsScreen(
                             focusKey = "theme-wallpaper-dim"
                         )
                     }
-                }
-                item(key = "theme-cutout-status") {
-                    SettingsOptionRow(
-                        label = stringResource(R.string.cutout_title),
-                        description = stringResource(R.string.cutout_retry_hint, PosterCutout.status),
-                        isSelected = false,
-                        onSelect = {
-                            PosterCutout.resetFailures()
-                            Toast.makeText(context, PosterCutout.status, Toast.LENGTH_SHORT).show()
-                        }
-                    )
                 }
                 item(key = "theme-glass-transparency") {
                     Spacer(modifier = Modifier.height(8.dp))
