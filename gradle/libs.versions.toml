@@ -1,5 +1,5 @@
 [versions]
-agp = "8.9.2"
+agp = "9.0.0"
 kotlin = "2.5.0"
 coreKtx = "1.16.0"
 junit = "4.13.2"
@@ -42,7 +42,6 @@ androidx-leanback-preference = { group = "androidx.leanback", name = "leanback-p
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version = "2.3.15" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
