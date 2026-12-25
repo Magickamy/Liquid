@@ -125,7 +125,7 @@ class YouTubeMusicRepository(context: Context) {
                         }
                     section.musicCarouselShelfRenderer?.contents.orEmpty()
                         .forEach { content ->
-                            content.musicTwoRowItemRenderer?.let(RelatedPage::fromMusicTwoRowItemRenderer)
+                            content.musicTwoRowItemRenderer?.let { RelatedPage.fromMusicTwoRowItemRenderer(it) }
                                 ?.let { item ->
                                     when (item) {
                                         is SongItem -> add(item.toLiquidTrack())
