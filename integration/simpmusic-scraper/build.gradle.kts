@@ -42,7 +42,13 @@ kotlin {
                 implementation("io.github.maxrave-dev:ffmpeg-kit-audio:6.0.1")
                 implementation("com.google.code.gson:gson:2.15.0")
                 implementation("com.github.maxrave-dev:PipePipeExtractor:78e6f0d162")
-                implementation("com.github.maxrave-dev:BravePipeExtractor:405cae1209")
+                implementation("com.github.maxrave-dev:BravePipeExtractor:405cae1209") {
+                    // PipePipe uses the full protobuf runtime. The full runtime also contains
+                    // GeneratedMessageLite, so keep one implementation instead of shipping both
+                    // protobuf-java and protobuf-javalite (which duplicate every package class).
+                    exclude(group = "com.google.protobuf", module = "protobuf-javalite")
+                }
+                implementation("com.google.protobuf:protobuf-java:4.36.2")
                 implementation("com.squareup.okhttp3:okhttp:5.5.1")
                 implementation("io.ktor:ktor-client-okhttp:3.6.2")
                 implementation("org.brotli:dec:0.1.2")
