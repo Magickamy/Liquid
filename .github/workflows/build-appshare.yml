@@ -147,8 +147,9 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p release
-          cp app/build/outputs/apk/full/release/app-universal-release.apk \
-             release/Liquid-${TAG_NAME}.apk
+          APK="$(find app/build/outputs/apk/full/release -type f -name '*.apk' -print -quit)"
+          test -n "$APK" || { echo "::error::Full release APK was not produced"; exit 1; }
+          cp "$APK" "release/Liquid-${TAG_NAME}.apk"
 
       - name: Create Release
         id: create_release
