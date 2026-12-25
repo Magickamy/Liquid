@@ -547,6 +547,7 @@ private fun NewReleasesRow(slides: List<HomeSlide>, navController: NavController
                                 navController.navigate("single_series/${slide.series.id}")
                             }
                             is HomeSlide.VideoSlide -> YouTubeFeed.open(context, slide.video)
+                            is HomeSlide.MusicSlide -> navController.navigate(AppScreens.Podcasts.route)
                         }
                     },
                     modifier = Modifier.width(150.dp),
