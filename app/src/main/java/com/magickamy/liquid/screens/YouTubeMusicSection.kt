@@ -99,7 +99,10 @@ fun YouTubeMusicSection(
                     YouTubeMusicTab.LIBRARY -> {
                         tracks = emptyList()
                         if (repository.isSignedIn) playlists = repository.libraryPlaylists(force)
-                        else error = "Connect your YouTube Music account to view saved playlists."
+                        else {
+                            playlists = emptyList()
+                            error = "Connect your YouTube Music account to view saved playlists."
+                        }
                     }
                     YouTubeMusicTab.SEARCH -> tracks = if (query.isBlank()) emptyList() else repository.searchSongs(query)
                 }
@@ -121,6 +124,7 @@ fun YouTubeMusicSection(
 
     fun openPlaylist(playlist: YouTubeMusicPlaylist) {
         selectedPlaylist = playlist
+        tracks = emptyList()
         scope.launch {
             loading = true
             error = null
