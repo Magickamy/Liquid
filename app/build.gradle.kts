@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -47,7 +46,7 @@ val resolvedVersionCode: Int = (project.findProperty("appVersionCode") as String
 
 android {
     namespace = "com.magickamy.liquid"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.magickamy.liquid"
@@ -119,26 +118,9 @@ android {
         }
     }
     
-    // Name the single release APK "app-universal-release.apk" so the
-    // existing CI release workflow keeps working with one APK output
-    applicationVariants.all {
-        outputs.all {
-            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            if (buildType.name == "release" && flavorName == "full") {
-                output.outputFileName = "app-universal-release.apk"
-            } else if (buildType.name == "release" && flavorName == "play") {
-                output.outputFileName = "app-play-release.apk"
-            }
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-    
-    kotlinOptions {
-        jvmTarget = "11"
     }
     
     buildFeatures {
@@ -168,6 +150,27 @@ android {
         // Continue build even if lint errors are found
         abortOnError = false
         checkReleaseBuilds = false
+    }
+}
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val flavor = variant.productFlavors.singleOrNull()?.second
+        val outputName = when (flavor) {
+            "full" -> "app-universal-release.apk"
+            "play" -> "app-play-release.apk"
+            else -> null
+        }
+        if (outputName != null) {
+            variant.outputs.forEach { output ->
+                output.outputFileName.set(outputName)
+            }
+        }
     }
 }
 
