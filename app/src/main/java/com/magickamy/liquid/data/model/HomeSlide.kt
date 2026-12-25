@@ -35,6 +35,18 @@ sealed interface HomeSlide {
         override val summary = video.description.take(180)
     }
 
+    /** YouTube Music feed item; playback is handled by Liquid's Media3 audio service. */
+    data class MusicSlide(val track: com.magickamy.liquid.audio.youtube.YouTubeMusicTrack) : HomeSlide {
+        override val key = "ytmusic:" + track.videoId
+        override val title = track.title
+        override val backdrop = track.artworkUrl
+        override val imdb = 0.0
+        override val poster = track.artworkUrl
+        override val year = 0
+        override val genres = listOf(track.artist).filter { it.isNotBlank() }
+        override val summary = track.album
+    }
+
     data class SeriesSlide(val series: Series) : HomeSlide {
         override val key = "series:${series.id}"
         override val title = series.title
