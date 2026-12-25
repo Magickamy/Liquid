@@ -73,6 +73,7 @@ import com.magickamy.liquid.ui.theme.LiqueedCapsule
 import com.magickamy.liquid.ui.theme.LocalAdaptiveBackdrop
 import com.magickamy.liquid.utils.HomeSettings
 import com.magickamy.liquid.utils.YouTubeFeed
+import com.magickamy.liquid.audio.youtube.YouTubeMusicTrack
 import com.magickamy.liquid.ui.theme.LocalVisualStyle
 import com.magickamy.liquid.ui.theme.VisualStyle
 import com.magickamy.liquid.ui.theme.glassBorder
@@ -88,7 +89,8 @@ fun HomeBanner(
     viewModel: HomeBannerViewModel = viewModel(),
     /** Space the slider may use (phones); the slider keeps the artwork's 16:9 shape within it. */
     maxHeight: androidx.compose.ui.unit.Dp? = null,
-    onHeroHeightChanged: ((Dp) -> Unit)? = null
+    onHeroHeightChanged: ((Dp) -> Unit)? = null,
+    onOpenMusic: (YouTubeMusicTrack) -> Unit = {}
 ) {
     val context = LocalContext.current
     val isTv = remember(context) { DeviceUtils.isTv(context) }
@@ -108,6 +110,7 @@ fun HomeBanner(
                     navController?.navigate("single_series/${slide.series.id}")
                 }
                 is HomeSlide.VideoSlide -> YouTubeFeed.open(context, slide.video)
+                is HomeSlide.MusicSlide -> onOpenMusic(slide.track)
             }
         })
         return
@@ -183,6 +186,7 @@ fun HomeBanner(
                                         navController?.navigate("single_series/${slide.series.id}")
                                     }
                                     is HomeSlide.VideoSlide -> YouTubeFeed.open(context, slide.video)
+                                    is HomeSlide.MusicSlide -> onOpenMusic(slide.track)
                                 }
                             }, modifier = Modifier.tvFocusItem("banner-details-${slide.key}")
                                 .onFocusChanged {
@@ -323,7 +327,12 @@ private fun TvHomeBanner(
                                     slide,
                                     Modifier.fillMaxSize().then(
                                         if (touch) Modifier.clickable { onOpen(slide) } else Modifier),
-                                    compact = denseHero)
+                                    compact = denseHero,
+                                    actions = {
+                                        if (!touch && slide is HomeSlide.MusicSlide) {
+                                            Button(onClick = { onOpen(slide) }) { Text(stringResource(R.string.play)) }
+                                        }
+                                    })
                                 return@HorizontalPager
                             }
                             Box(Modifier.fillMaxSize().clip(shape).glassBorder(shape)) {
@@ -390,4 +399,5 @@ internal fun slideTypeLabel(slide: HomeSlide): Int = when (slide) {
     is HomeSlide.MovieSlide -> R.string.movies
     is HomeSlide.SeriesSlide -> R.string.series
     is HomeSlide.VideoSlide -> R.string.home_youtube
+    is HomeSlide.MusicSlide -> R.string.home_youtube
 }
