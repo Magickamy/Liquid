@@ -25,6 +25,7 @@
 
     <application
         android:name=".simp.LiquidFullApplication"
+        android:supportsRtl="true"
         tools:replace="android:name,android:supportsRtl">
 
         <activity
