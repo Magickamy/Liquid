@@ -411,6 +411,17 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
+        item(key = "settings-youtube-player") {
+            SettingsNavigationCard(
+                icon = Icons.Default.MusicNote,
+                title = stringResource(R.string.youtube_player_settings_title),
+                summary = "YouTube Music account and audio quality",
+                onClick = { navController?.navigate(AppScreens.YouTubePlayerSettings.route) },
+                modifier = Modifier.tvFocusItem("settings-youtube-player")
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         item(key = "settings-server") {
             SettingsNavigationCard(
                 icon = Icons.Default.Dns,
