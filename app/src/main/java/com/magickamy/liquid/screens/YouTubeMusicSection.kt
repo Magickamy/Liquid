@@ -256,7 +256,11 @@ fun YouTubeMusicSection(
             } else {
                 items(tracks, key = { it.videoId }) { track ->
                     YouTubeMusicTrackRow(track) {
-                        audioPlayer.playYouTubeMusic(track)
+                        if (selectedTab == YouTubeMusicTab.LIBRARY && selectedPlaylist != null) {
+                            audioPlayer.playYouTubeMusicQueue(tracks, track.videoId)
+                        } else {
+                            audioPlayer.playYouTubeMusic(track)
+                        }
                         onOpenPlayer()
                     }
                 }
