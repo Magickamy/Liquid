@@ -37,6 +37,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.magickamy.liquid.audio.youtube.YouTubeMusicRepository
+import com.magickamy.liquid.audio.youtube.YouTubeMusicTrack
 import java.security.MessageDigest
 
 data class AudioQueueEntry(
@@ -67,6 +69,7 @@ data class AudioPlayerUiState(
 
 class AudioPlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = PodcastDatabase.get(application).podcastDao()
+    private val youtubeMusic = YouTubeMusicRepository(application)
     private val preferences = application.getSharedPreferences("audio_player", Application.MODE_PRIVATE)
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -143,11 +146,8 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val tracks = rows.mapNotNull { dao.audioTrack(it.mediaId) }
         if (tracks.isEmpty()) return
         val savedId = preferences.getString("current_media_id", null)
-        val index = tracks.indexOfFirst { it.mediaId == savedId }.coerceAtLeast(0)
         val position = preferences.getLong("position_ms", 0L).coerceAtLeast(0L)
-        val player = controller ?: return
-        player.setMediaItems(tracks.map(::mediaItem), index, position)
-        player.prepare()
+        playQueue(savedId, false, position)
     }
 
     fun playPodcastEpisode(
@@ -180,6 +180,34 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun playLibraryTrack(track: AudioTrackEntity) {
         playLibraryFolderTrack(track, _state.value.library.filter { it.sourceType == "MUSIC" })
+    }
+
+    /** Resolve a fresh YouTube CDN URL and hand playback to Liquid's existing Media3 session. */
+    fun playYouTubeMusic(track: YouTubeMusicTrack) {
+        viewModelScope.launch {
+            try {
+                val entity = AudioTrackEntity(
+                    mediaId = "ytmusic:${track.videoId}",
+                    uri = "",
+                    title = track.title,
+                    artist = track.artist,
+                    album = track.album,
+                    artworkUri = track.artworkUrl,
+                    durationMs = track.durationMs,
+                    sourceType = "YOUTUBE_MUSIC",
+                    feedKey = null,
+                    episodeKey = null,
+                    addedAtMs = System.currentTimeMillis(),
+                )
+                dao.putAudioTrack(entity)
+                dao.replaceAudioQueue(listOf(entity.mediaId))
+                playQueue(entity.mediaId, true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update { it.copy(error = error.message ?: "Unable to play this YouTube Music track") }
+            }
+        }
     }
 
     /** Play only the selected directory; Repeat All therefore loops within this folder. */
@@ -358,8 +386,22 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val rows = dao.audioQueue()
         val tracks = rows.mapNotNull { dao.audioTrack(it.mediaId) }
         if (tracks.isEmpty()) return
-        val index = tracks.indexOfFirst { it.mediaId == mediaId }.coerceAtLeast(0)
-        player.setMediaItems(tracks.map(::mediaItem), index, startPositionMs.coerceAtLeast(0L))
+        val playableTracks = tracks.mapNotNull { track ->
+            if (track.sourceType != "YOUTUBE_MUSIC") {
+                track
+            } else {
+                runCatching {
+                    val videoId = track.mediaId.removePrefix("ytmusic:")
+                    track.copy(uri = youtubeMusic.resolveAudio(videoId).url)
+                }.getOrNull()
+            }
+        }
+        val index = playableTracks.indexOfFirst { it.mediaId == mediaId }
+        if (index < 0 || playableTracks.isEmpty()) {
+            _state.update { it.copy(error = "The selected YouTube Music stream could not be resolved.") }
+            return
+        }
+        player.setMediaItems(playableTracks.map(::mediaItem), index, startPositionMs.coerceAtLeast(0L))
         player.prepare()
         if (autoplay) player.play()
         updatePlaybackState()
