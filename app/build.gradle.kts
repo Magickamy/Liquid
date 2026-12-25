@@ -220,10 +220,6 @@ dependencies {
     implementation(libs.coil.compose)
     // Applies the Compose baseline profiles at install so the UI is not interpreted/JIT-compiled cold.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    // On-device subject cut-out for the Liquid Glass hero banner (via Google Play services).
-    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
-    // On-device OCR for glyph-shaped poster text extraction.
-    implementation("com.google.mlkit:text-recognition:16.0.1")
     
     // ExoPlayer for video playback
     implementation("androidx.media3:media3-exoplayer:1.4.1")
