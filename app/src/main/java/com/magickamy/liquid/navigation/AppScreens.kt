@@ -136,6 +136,13 @@ sealed class AppScreens(
         showBottomBar = false
     )
 
+    data object YouTubePlayerSettings : AppScreens(
+        route = "settings/youtube-player",
+        resourceId = R.string.youtube_player_settings_title,
+        icon = Icons.Default.MusicNote,
+        showBottomBar = false
+    )
+
     data object ServerSettings : AppScreens(
         route = "settings/server",
         resourceId = R.string.server_settings,
