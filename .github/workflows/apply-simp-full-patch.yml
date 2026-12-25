@@ -20,7 +20,7 @@ jobs:
         with:
           ref: feat/simpmusic-youtube-integration
           fetch-depth: 0
-      - name: Apply Claude patch with three-way merge
+      - name: Apply Claude patch without replacing CI workflows
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -32,6 +32,12 @@ jobs:
             -o /tmp/simp-full.patch
           git apply --check --3way /tmp/simp-full.patch
           git apply --3way --index /tmp/simp-full.patch
-          git rm .github/workflows/apply-simp-full-patch.yml
+          git restore --source=HEAD -- \
+            .github/workflows/build-appshare.yml \
+            .github/workflows/build-google-play-aab.yml \
+            .github/workflows/check-android.yml \
+            .github/workflows/validate-release-signing.yml
+          git add -A
+          git diff --cached --quiet && { echo "No patch changes to commit"; exit 0; }
           git commit -m "feat(simp): apply full SimpMusic integration patch"
           git push origin HEAD:feat/simpmusic-youtube-integration
