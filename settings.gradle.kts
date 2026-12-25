@@ -25,11 +25,7 @@ rootProject.name = "Liquid"
 include(
     ":app",
     ":simpmusic-common",
-    ":simpmusic-domain",
-    ":simpmusic-ktor",
     ":simpmusic-scraper",
 )
 project(":simpmusic-common").projectDir = file("integration/simpmusic-common")
-project(":simpmusic-domain").projectDir = file("integration/simpmusic-domain")
-project(":simpmusic-ktor").projectDir = file("integration/simpmusic-ktor")
 project(":simpmusic-scraper").projectDir = file("integration/simpmusic-scraper")
