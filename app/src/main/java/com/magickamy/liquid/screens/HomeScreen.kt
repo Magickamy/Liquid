@@ -1,6 +1,7 @@
 package com.magickamy.liquid.screens
 
 import com.magickamy.liquid.audio.collectNowPlaying
+import com.magickamy.liquid.audio.collectLyricsPlayback
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
@@ -73,6 +74,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -141,6 +143,7 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val context = LocalContext.current
     val audioPlayer: AudioPlayerViewModel = viewModel()
     val audioState by audioPlayer.collectNowPlaying()
+    val lyricPlayback by audioPlayer.collectLyricsPlayback()
     var bannerHeight by remember { mutableStateOf(190.dp) }
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
@@ -200,6 +203,8 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
                             AudioArtworkGlowPanel(
                                 artworkUri = audioState.artworkUri!!,
                                 isPlaying = audioState.isPlaying,
+                                lyrics = lyricPlayback.lines,
+                                positionMs = lyricPlayback.positionMs,
                                 onToggle = audioPlayer::togglePlayPause,
                                 onOpen = { navController.navigate(AppScreens.AudioPlayer.route) },
                                 buttonInsideArtwork = !isTv,
@@ -828,6 +833,8 @@ private fun AudioArtworkPlayButton(
 private fun AudioArtworkGlowPanel(
     artworkUri: String,
     isPlaying: Boolean,
+    lyrics: List<com.magickamy.liquid.audio.youtube.TimedLyricLine>,
+    positionMs: Long,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
     buttonInsideArtwork: Boolean = false,
@@ -845,13 +852,42 @@ private fun AudioArtworkGlowPanel(
                 .clickable(onClick = onOpen),
         ) {
             AsyncImage(model = artworkUri, contentDescription = null,
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                modifier = Modifier.fillMaxSize().blur(22.dp), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent, Color.Black.copy(alpha = 0.72f)))
             ))
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent, Color.Black.copy(alpha = 0.62f)))
             ))
+            val activeLyric = lyrics.indexOfLast { positionMs >= it.startMs }
+            if (lyrics.isNotEmpty()) {
+                val firstLine = (activeLyric - 1).coerceAtLeast(0)
+                val lastLine = (activeLyric + 2).coerceAtMost(lyrics.lastIndex)
+                Column(
+                    modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (index in firstLine..lastLine) {
+                        Text(
+                            lyrics[index].text,
+                            color = if (index == activeLyric) Color.White else Color.White.copy(alpha = 0.58f),
+                            fontWeight = if (index == activeLyric) FontWeight.Bold else FontWeight.Medium,
+                            style = if (index == activeLyric) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("Now Playing", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+                }
+            }
             if (buttonInsideArtwork) {
                 AudioArtworkPlayButton(isPlaying, onToggle, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
             }
