@@ -6,6 +6,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,9 +21,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -47,6 +52,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -173,16 +180,29 @@ fun YouTubeMusicSection(
         Row(Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(18.dp), Liqueed.Control).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             YouTubeMusicTab.entries.forEach { tab ->
-                val label = when (tab) {
-                    YouTubeMusicTab.FOR_YOU -> "For You"
-                    YouTubeMusicTab.NEW_RELEASES -> "New Releases"
-                    YouTubeMusicTab.LIBRARY -> "Library"
-                    YouTubeMusicTab.SEARCH -> "Search"
+                val (label, icon) = when (tab) {
+                    YouTubeMusicTab.FOR_YOU -> "For You" to Icons.Default.AutoAwesome
+                    YouTubeMusicTab.NEW_RELEASES -> "New Releases" to Icons.Default.NewReleases
+                    YouTubeMusicTab.LIBRARY -> "Library" to Icons.Default.Album
+                    YouTubeMusicTab.SEARCH -> "Search" to Icons.Default.Search
                 }
-                if (selectedTab == tab) {
-                    Button(onClick = { selectedTab = tab }, modifier = Modifier.weight(1f)) { Text(label) }
-                } else {
-                    TextButton(onClick = { selectedTab = tab }, modifier = Modifier.weight(1f)) { Text(label) }
+                val selected = selectedTab == tab
+                androidx.compose.material3.IconButton(
+                    onClick = { selectedTab = tab },
+                    modifier = Modifier.weight(1f).height(48.dp).clip(CircleShape)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                            else androidx.compose.ui.graphics.Color.Transparent
+                        )
+                        .semantics { this.selected = selected }
+                ) {
+                    androidx.compose.material3.Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
         }
