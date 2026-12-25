@@ -19,8 +19,8 @@ kotlin {
             kotlin.srcDir(rootProject.file("integration/simpmusic-ktor/src/commonMain/kotlin"))
             dependencies {
                 api(project(":simpmusic-common"))
-                api(project(":simpmusic-domain"))
-                api(project(":simpmusic-ktor"))
+                api("io.ktor:ktor-client-core:3.6.2")
+                
                 implementation("com.squareup.okio:okio:3.18.2")
                 implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
                 implementation("com.eygraber:uri-kmp:0.0.21")
