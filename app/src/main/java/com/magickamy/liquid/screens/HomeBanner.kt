@@ -330,7 +330,7 @@ private fun TvHomeBanner(
                                     compact = denseHero,
                                     actions = {
                                         if (!touch && slide is HomeSlide.MusicSlide) {
-                                            Button(onClick = { onOpen(slide) }) { Text(stringResource(R.string.play)) }
+                                            Button(onClick = { onOpen(slide) }) { Text("Play") }
                                         }
                                     })
                                 return@HorizontalPager
