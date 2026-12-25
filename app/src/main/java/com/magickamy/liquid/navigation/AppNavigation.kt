@@ -35,6 +35,7 @@ import com.magickamy.liquid.screens.SingleSeriesScreen
 import com.magickamy.liquid.screens.SplashScreen
 import com.magickamy.liquid.screens.settings.FontSettingsScreen
 import com.magickamy.liquid.screens.settings.PlayerSettingsScreen
+import com.magickamy.liquid.screens.settings.YouTubePlayerSettingsScreen
 import com.magickamy.liquid.screens.settings.ServerSettingsScreen
 import com.magickamy.liquid.screens.settings.LiqueedSettingsScreen
 import com.magickamy.liquid.screens.settings.ThemeSettingsScreen
@@ -128,6 +129,9 @@ fun AppNavigation(
         if (!BuildConfig.IS_PLAY) {
         composable(AppScreens.PlayerSettings.route) { entry -> TvDestination(entry) {
             PlayerSettingsScreen(navController)
+        } }
+        composable(AppScreens.YouTubePlayerSettings.route) { entry -> TvDestination(entry) {
+            YouTubePlayerSettingsScreen(navController)
         } }
         composable(AppScreens.ServerSettings.route) { entry -> TvDestination(entry) {
             ServerSettingsScreen(navController)
