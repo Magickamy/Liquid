@@ -80,7 +80,7 @@ import com.magickamy.liquid.ui.theme.Liqueed
 import com.magickamy.liquid.ui.theme.liqueedSurface
 import com.magickamy.liquid.ui.theme.Button as LiqueedButton
 
-private enum class AudioSection { MUSIC, PODCAST, YOUTUBE_MUSIC }
+private enum class AudioSection { MUSIC, PODCAST, SIMP }
 
 @Composable
 fun PodcastsScreen(
@@ -142,7 +142,7 @@ fun PodcastsScreen(
         }
         LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item { AudioScreenHeader() }
-            item { AudioSectionTabs(onMusic = { section = AudioSection.MUSIC }, onYouTubeMusic = { section = AudioSection.YOUTUBE_MUSIC }, onPodcasts = { section = AudioSection.PODCAST }) }
+            item { AudioSectionTabs(onMusic = { section = AudioSection.MUSIC }, onSimp = { section = AudioSection.SIMP }, onPodcasts = { section = AudioSection.PODCAST }) }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(16.dp), Liqueed.Control).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -175,14 +175,14 @@ fun PodcastsScreen(
             }
             audioState.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
         }
-    } else if (section == AudioSection.YOUTUBE_MUSIC) {
-        YouTubeMusicSection(audioPlayer = audioPlayer, onOpenPlayer = {
+    } else if (section == AudioSection.SIMP) {
+        SimpSection(audioPlayer = audioPlayer, onOpenPlayer = {
             navController.navigate(AppScreens.AudioPlayer.route)
         })
     } else {
         LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { AudioScreenHeader() }
-            item { AudioSectionTabs(onMusic = { section = AudioSection.MUSIC }, onYouTubeMusic = { section = AudioSection.YOUTUBE_MUSIC }, onPodcasts = { section = AudioSection.PODCAST }) }
+            item { AudioSectionTabs(onMusic = { section = AudioSection.MUSIC }, onSimp = { section = AudioSection.SIMP }, onPodcasts = { section = AudioSection.PODCAST }) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -281,10 +281,10 @@ private fun AudioScreenHeader() {
 }
 
 @Composable
-private fun AudioSectionTabs(onMusic: () -> Unit, onYouTubeMusic: () -> Unit, onPodcasts: () -> Unit) {
+private fun AudioSectionTabs(onMusic: () -> Unit, onSimp: () -> Unit, onPodcasts: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         LiqueedButton(onClick = onMusic, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.audio_music), color = Color.White) }
-        LiqueedButton(onClick = onYouTubeMusic, modifier = Modifier.weight(1f)) { Text("YouTube Music", color = Color.White) }
+        LiqueedButton(onClick = onSimp, modifier = Modifier.weight(1f)) { Text("SIMP", color = Color.White) }
         LiqueedButton(onClick = onPodcasts, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.audio_podcast), color = Color.White) }
     }
 }
