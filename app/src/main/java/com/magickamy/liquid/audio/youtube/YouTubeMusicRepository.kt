@@ -4,6 +4,7 @@ import android.content.Context
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.SongItem
 import com.maxrave.kotlinytmusicscraper.models.VideoItem
+import com.maxrave.kotlinytmusicscraper.models.PlaylistItem
 import com.maxrave.kotlinytmusicscraper.pages.RelatedPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -35,6 +36,14 @@ data class YouTubeMusicAlbum(
     val year: Int?,
 )
 
+data class YouTubeMusicPlaylist(
+    val id: String,
+    val title: String,
+    val author: String,
+    val artworkUrl: String,
+    val trackCount: String?,
+)
+
 data class YouTubeMusicStream(
     val url: String,
     val mimeType: String,
@@ -50,6 +59,7 @@ class YouTubeMusicRepository(context: Context) {
     @Volatile private var forYouCache: Pair<Long, List<YouTubeMusicTrack>>? = null
     @Volatile private var releasesCache: Pair<Long, List<YouTubeMusicTrack>>? = null
     @Volatile private var albumsCache: Pair<Long, List<YouTubeMusicAlbum>>? = null
+    @Volatile private var playlistsCache: Pair<Long, List<YouTubeMusicPlaylist>>? = null
 
     val isSignedIn: Boolean
         get() = !loadCookie().isNullOrBlank()
@@ -191,6 +201,63 @@ class YouTubeMusicRepository(context: Context) {
         return albumsCache?.second.orEmpty()
     }
 
+    /** Authenticated library playlists. Cache avoids repeating the account browse request on tab changes. */
+    suspend fun libraryPlaylists(forceRefresh: Boolean = false): List<YouTubeMusicPlaylist> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        playlistsCache?.takeIf { !forceRefresh && now - it.first < LIBRARY_CACHE_MS }?.let { return@withContext it.second }
+        requestMutex.withLock {
+            val cached = playlistsCache
+            if (!forceRefresh && cached != null && System.currentTimeMillis() - cached.first < LIBRARY_CACHE_MS) {
+                return@withContext cached.second
+            }
+            check(!loadCookie().isNullOrBlank()) { "Sign in to YouTube Music to view your library." }
+            applySession()
+            val response = scraper.getLibraryPlaylists().getOrThrow()
+            val sections = response.contents
+                ?.singleColumnBrowseResultsRenderer
+                ?.tabs
+                ?.firstOrNull()
+                ?.tabRenderer
+                ?.content
+                ?.sectionListRenderer
+                ?.contents
+                .orEmpty()
+            val playlists = buildList {
+                sections.forEach { section ->
+                    section.gridRenderer?.items.orEmpty().forEach { item ->
+                        item.musicTwoRowItemRenderer
+                            ?.let(RelatedPage::fromMusicTwoRowItemRenderer)
+                            ?.let { if (it is PlaylistItem) add(it.toLiquidPlaylist()) }
+                    }
+                    section.musicCarouselShelfRenderer?.contents.orEmpty().forEach { item ->
+                        item.musicTwoRowItemRenderer
+                            ?.let(RelatedPage::fromMusicTwoRowItemRenderer)
+                            ?.let { if (it is PlaylistItem) add(it.toLiquidPlaylist()) }
+                    }
+                    section.musicPlaylistShelfRenderer?.contents.orEmpty().forEach { item ->
+                        item.musicTwoRowItemRenderer
+                            ?.let(RelatedPage::fromMusicTwoRowItemRenderer)
+                            ?.let { if (it is PlaylistItem) add(it.toLiquidPlaylist()) }
+                    }
+                }
+            }.distinctBy { it.id }.take(MAX_LIBRARY_PLAYLISTS)
+            playlistsCache = System.currentTimeMillis() to playlists
+            playlists
+        }
+    }
+
+    /** Keep playlist queues bounded: each YouTube stream URL must be resolved before Media3 starts. */
+    suspend fun playlistTracks(playlistId: String, limit: Int = MAX_PLAYLIST_TRACKS): List<YouTubeMusicTrack> =
+        withContext(Dispatchers.IO) {
+            require(playlistId.isNotBlank()) { "A playlist ID is required." }
+            requestMutex.withLock {
+                applySession()
+                scraper.getPlaylistFullTracks(playlistId).getOrThrow()
+                    .take(limit.coerceIn(1, MAX_PLAYLIST_TRACKS))
+                    .map { it.toLiquidTrack() }
+            }
+        }
+
     /** Resolves a fresh, deciphered audio URL. Never persist the expiring CDN URL as queue identity. */
     suspend fun resolveAudio(videoId: String): YouTubeMusicStream = withContext(Dispatchers.IO) {
         require(videoId.isNotBlank()) { "A YouTube Music video ID is required." }
@@ -222,6 +289,14 @@ class YouTubeMusicRepository(context: Context) {
         albumsCache = null
     }
 
+    private fun PlaylistItem.toLiquidPlaylist() = YouTubeMusicPlaylist(
+        id = id,
+        title = title,
+        author = author?.name.orEmpty(),
+        artworkUrl = thumbnail,
+        trackCount = songCountText,
+    )
+
     private fun SongItem.toLiquidTrack() = YouTubeMusicTrack(
         videoId = id,
         title = title,
@@ -246,5 +321,8 @@ class YouTubeMusicRepository(context: Context) {
         const val HOME_CACHE_MS = 15L * 60L * 1000L
         const val RELEASE_CACHE_MS = 6L * 60L * 60L * 1000L
         const val MAX_HOME_ITEMS = 18
+        const val MAX_LIBRARY_PLAYLISTS = 60
+        const val MAX_PLAYLIST_TRACKS = 20
+        const val LIBRARY_CACHE_MS = 5L * 60L * 1000L
     }
 }
