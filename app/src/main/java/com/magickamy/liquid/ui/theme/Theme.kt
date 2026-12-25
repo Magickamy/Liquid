@@ -315,7 +315,7 @@ fun DarkNamaTheme(
             LocalVisualStyle provides style,
             LocalContentColor provides colorScheme.onBackground
         ) {
-            if (style == VisualStyle.DEFAULT || !showStyleBackdrop) content()
+            if (!showStyleBackdrop) content()
             else if (liquid) LiquidBackdrop(themeSettings, content)
             else StyleBackdrop(style, themeSettings, content)
         }
