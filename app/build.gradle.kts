@@ -61,8 +61,6 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
-        // Add memory management options
-        multiDexEnabled = true
 
         // Google sign-in for the launcher profile (OAuth "TVs and Limited Input devices" client).
         // Supplied by the build environment (GitHub Actions secrets); empty disables sign-in.
@@ -123,10 +121,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    
-    buildFeatures {
-        compose = true
     }
     
     // Add compatibility configurations for older Android versions
