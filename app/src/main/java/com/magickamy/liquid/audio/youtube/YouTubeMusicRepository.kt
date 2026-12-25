@@ -121,6 +121,7 @@ class YouTubeMusicRepository(context: Context) {
                             when (val item = RelatedPage.fromMusicTwoRowItemRenderer(renderer)) {
                                 is SongItem -> add(item.toLiquidTrack())
                                 is VideoItem -> add(item.toLiquidTrack())
+                                else -> Unit
                             }
                         }
                     section.musicCarouselShelfRenderer?.contents.orEmpty()
@@ -130,6 +131,7 @@ class YouTubeMusicRepository(context: Context) {
                                     when (item) {
                                         is SongItem -> add(item.toLiquidTrack())
                                         is VideoItem -> add(item.toLiquidTrack())
+                                        else -> Unit
                                     }
                                 }
                             content.musicResponsiveListItemRenderer
