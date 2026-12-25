@@ -434,6 +434,9 @@
     <string name="banner_source_latest">Latest releases (Liquid)</string>
     <string name="banner_source_youtube">YouTube · suggested for you</string>
     <string name="banner_source_youtube_music">YouTube Music · popular music</string>
+    <string name="banner_source_youtube_music_for_you">YouTube Music · For You</string>
+    <string name="banner_source_youtube_music_new_releases">YouTube Music · New Releases</string>
+    <string name="banner_source_music_signin">For You needs a YouTube Music sign-in in Audio → YouTube Music.</string>
     <string name="banner_source_subs">YouTube · your subscriptions</string>
     <string name="banner_source_googletv">Google TV suggestions (not available)</string>
     <string name="banner_source_note">Android doesn\'t let apps read Google TV\'s or SmartTube\'s own suggestions, so YouTube banners come from your Google account through YouTube\'s official API and play in SmartTube.</string>
