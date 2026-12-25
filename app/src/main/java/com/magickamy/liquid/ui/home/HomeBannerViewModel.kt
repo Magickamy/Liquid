@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.magickamy.liquid.data.model.HomeSlide
 import com.magickamy.liquid.data.repository.HomeBannerRepository
+import com.magickamy.liquid.audio.youtube.YouTubeMusicRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
