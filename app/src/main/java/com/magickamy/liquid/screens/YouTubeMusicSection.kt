@@ -187,7 +187,7 @@ fun YouTubeMusicSection(
             }
         }
 
-        if (selectedTab == YouTubeMusicTab.LIBRARY && selectedPlaylist != null) {
+        if (selectedPlaylist != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
                     selectedPlaylist = null
@@ -269,7 +269,7 @@ fun YouTubeMusicSection(
                     }
                 }
             }
-            if (selectedTab == YouTubeMusicTab.LIBRARY && selectedPlaylist != null && tracks.isNotEmpty()) {
+            if (selectedPlaylist != null && tracks.isNotEmpty()) {
                 item {
                     OutlinedButton(onClick = {
                         audioPlayer.playYouTubeMusicQueue(tracks)
