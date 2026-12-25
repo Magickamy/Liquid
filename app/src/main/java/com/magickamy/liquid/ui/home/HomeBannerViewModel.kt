@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 
 class HomeBannerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = HomeBannerRepository(application)
+    private val youtubeMusic = YouTubeMusicRepository(application)
 
     var slides by mutableStateOf<List<HomeSlide>>(emptyList())
         private set
@@ -49,16 +50,25 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
     fun refreshHero() {
         val app = getApplication<Application>()
         viewModelScope.launch {
-            val fromYouTube = when (com.magickamy.liquid.utils.HomeSettings.bannerSource(app)) {
-                com.magickamy.liquid.utils.HomeSettings.BannerSource.LATEST -> emptyList()
-                com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_SUGGESTED ->
-                    com.magickamy.liquid.utils.YouTubeFeed.trending(app)
-                com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_MUSIC ->
-                    com.magickamy.liquid.utils.YouTubeFeed.music(app)
-                com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS ->
-                    com.magickamy.liquid.utils.YouTubeFeed.subscriptions(app)
-            }.take(8).map { HomeSlide.VideoSlide(it) }
-            heroSlides = fromYouTube.ifEmpty { slides }
+            try {
+                heroSlides = when (com.magickamy.liquid.utils.HomeSettings.bannerSource(app)) {
+                    com.magickamy.liquid.utils.HomeSettings.BannerSource.LATEST -> slides
+                    com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_SUGGESTED ->
+                        com.magickamy.liquid.utils.YouTubeFeed.trending(app).take(8).map { HomeSlide.VideoSlide(it) }
+                    com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_MUSIC ->
+                        com.magickamy.liquid.utils.YouTubeFeed.music(app).take(8).map { HomeSlide.VideoSlide(it) }
+                    com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS ->
+                        com.magickamy.liquid.utils.YouTubeFeed.subscriptions(app).take(8).map { HomeSlide.VideoSlide(it) }
+                    com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_MUSIC_FOR_YOU ->
+                        youtubeMusic.forYou().take(8).map { HomeSlide.MusicSlide(it) }
+                    com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_MUSIC_NEW_RELEASES ->
+                        youtubeMusic.newReleases().take(8).map { HomeSlide.MusicSlide(it) }
+                }.ifEmpty { slides }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                heroSlides = slides
+            }
         }
     }
 }
