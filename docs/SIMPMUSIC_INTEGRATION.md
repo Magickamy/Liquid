@@ -1,0 +1,29 @@
+# SimpMusic / YouTube Music integration
+
+This integration is based on the upstream SimpMusic source at:
+
+- https://github.com/maxrave-dev/SimpMusic
+- Pinned revision: `f94e80a4f607c1513c760d37bf555d70cc59f5df`
+
+Initialize all upstream sources (including SimpMusic's nested `core` submodule) with:
+
+```bash
+git submodule update --init --recursive
+```
+
+## Integration boundaries
+
+SimpMusic is a full Compose Multiplatform application split across Android, common, data, domain, media, and service modules. Liquid is a single-module Android application with an existing Media3 playback service and its own navigation, persistence, and visual system. The integration must therefore be performed as a staged port, not by replacing Liquid's application entry point or blindly including the upstream app module.
+
+The intended integration sequence is:
+
+1. Bring in the upstream source and preserve its GPL notices and exact revision.
+2. Identify and port the YouTube Music transport/scraper, playback, lyrics, account/session, library, playlist, and settings layers into Liquid-compatible Android modules.
+3. Bridge playback through Liquid's Media3 session so Android media controls, queue, notifications, and the existing player remain authoritative.
+4. Add the YouTube destination inside Audio and a dedicated YouTube Player settings destination.
+5. Add YouTube Music For You and New Releases as independently selectable home-slider sources.
+6. Add the upstream-inspired full-app Liquid Panel theme as a separate selectable visual style.
+7. Add synchronized lyrics over a Gaussian-blurred now-playing artwork panel beside the home hero slider.
+8. Validate phone, tablet, Android TV, and automotive head-unit layouts and run the complete CI build/test suite.
+
+Do not treat a UI placeholder or a successful dependency resolution as a completed YouTube Music integration. Each feature must be connected to a working data/playback path and covered by tests.
