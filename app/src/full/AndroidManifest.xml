@@ -23,7 +23,10 @@
     <!-- The Full edition downloads and installs APK updates outside Google Play. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <application android:name=".simp.LiquidFullApplication">
+    <application
+        android:name=".simp.LiquidFullApplication"
+        tools:replace="android:name,android:supportsRtl">
+
         <activity
             android:name=".simp.SimpActivity"
             android:exported="false"
