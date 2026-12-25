@@ -158,11 +158,15 @@ class YouTubeMusicRepository(context: Context) {
             applySession()
             val response = scraper.player(videoId).getOrThrow().second
             val data = response.streamingData ?: error("YouTube did not return audio streams.")
-            val format = data.adaptiveFormats
-                .asSequence()
+            val audioFormats = data.adaptiveFormats
                 .filter { it.isAudio && !it.url.isNullOrBlank() }
-                .maxByOrNull { it.bitrate }
-                ?: error("No playable audio format was returned.")
+            val quality = YouTubeMusicSettings.audioQuality(appContext)
+            val format = when (quality) {
+                YouTubeMusicSettings.AudioQuality.AUTO,
+                YouTubeMusicSettings.AudioQuality.HIGH -> audioFormats.maxByOrNull { it.bitrate }
+                YouTubeMusicSettings.AudioQuality.NORMAL -> audioFormats.minByOrNull { kotlin.math.abs(it.bitrate - 128_000) }
+                YouTubeMusicSettings.AudioQuality.DATA_SAVER -> audioFormats.minByOrNull { it.bitrate }
+            } ?: error("No playable audio format was returned.")
             YouTubeMusicStream(
                 url = requireNotNull(format.url),
                 mimeType = format.mimeType,
