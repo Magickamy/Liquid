@@ -52,8 +52,8 @@ android {
 
     defaultConfig {
         applicationId = "com.magickamy.liquid"
-        // Supported Android versions: Android 8.0 (API 24) and higher
-        // Android 7.0 (API 23) and earlier are not supported
+        // Supported Android versions: Android 7.0 (API 24) and higher
+        // Android 6.0 (API 23) and earlier are not supported
         minSdk = 24
         targetSdk = 36
         versionCode = resolvedVersionCode
