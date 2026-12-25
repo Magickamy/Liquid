@@ -38,7 +38,7 @@ enum class WallpaperSource {
 }
 
 enum class VisualStyle {
-    DEFAULT, GLASS, NEON_GLASS, LIQUID_GLASS;
+    DEFAULT, GLASS, NEON_GLASS, LIQUID_GLASS, SIMPMUSIC_PANEL;
 
     companion object {
         fun fromStored(value: String?): VisualStyle =
