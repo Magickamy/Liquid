@@ -1,0 +1,659 @@
+diff --git a/.github/workflows/build-appshare.yml b/.github/workflows/build-appshare.yml
+index d3641d9..2cb9900 100644
+--- a/.github/workflows/build-appshare.yml
++++ b/.github/workflows/build-appshare.yml
+@@ -20,12 +20,14 @@ jobs:
+     steps:
+       - name: Checkout code
+         uses: actions/checkout@v4
++        with:
++          submodules: recursive
+ 
+-      - name: Set up JDK 17
++      - name: Set up JDK 21
+         uses: actions/setup-java@v4
+         with:
+           distribution: 'zulu'
+-          java-version: '17'
++          java-version: '21'
+ 
+       # v3 requests the removed legacy `tools` SDK package by default.
+       - name: Setup Android SDK
+diff --git a/.github/workflows/build-google-play-aab.yml b/.github/workflows/build-google-play-aab.yml
+index d56974c..d8630ca 100644
+--- a/.github/workflows/build-google-play-aab.yml
++++ b/.github/workflows/build-google-play-aab.yml
+@@ -14,18 +14,20 @@ permissions:
+ jobs:
+   build-play:
+     runs-on: ubuntu-latest
+-    timeout-minutes: 20
++    timeout-minutes: 45
+     env:
+       APP_VERSION_NAME: ${{ github.event.inputs.version_name || '5.1.1' }}
+     steps:
+       - name: Checkout
+         uses: actions/checkout@v4
++        with:
++          submodules: recursive
+ 
+-      - name: Set up JDK 17
++      - name: Set up JDK 21
+         uses: actions/setup-java@v4
+         with:
+           distribution: zulu
+-          java-version: "17"
++          java-version: "21"
+ 
+       - name: Set up Android SDK
+         uses: android-actions/setup-android@v4
+diff --git a/.github/workflows/check-android.yml b/.github/workflows/check-android.yml
+index 8e563a3..5a6c1a6 100644
+--- a/.github/workflows/check-android.yml
++++ b/.github/workflows/check-android.yml
+@@ -18,7 +18,7 @@ jobs:
+   android-apks:
+     name: Android app and instrumentation APKs
+     runs-on: ubuntu-latest
+-    timeout-minutes: 10
++    timeout-minutes: 45
+     steps:
+       - uses: actions/checkout@v4
+         with:
+@@ -26,7 +26,7 @@ jobs:
+       - uses: actions/setup-java@v4
+         with:
+           distribution: temurin
+-          java-version: '17'
++          java-version: '21'
+           cache: gradle
+       - uses: gradle/actions/setup-gradle@v4
+         with:
+@@ -53,7 +53,7 @@ jobs:
+   android-unit-tests:
+     name: Android unit tests
+     runs-on: ubuntu-latest
+-    timeout-minutes: 4
++    timeout-minutes: 40
+     steps:
+       - uses: actions/checkout@v4
+         with:
+@@ -61,7 +61,7 @@ jobs:
+       - uses: actions/setup-java@v4
+         with:
+           distribution: temurin
+-          java-version: '17'
++          java-version: '21'
+           cache: gradle
+       - uses: gradle/actions/setup-gradle@v4
+         with:
+@@ -76,7 +76,7 @@ jobs:
+     name: Android emulator instrumentation and launch smoke test
+     needs: [android-apks]
+     runs-on: ubuntu-latest
+-    timeout-minutes: 4
++    timeout-minutes: 15
+     steps:
+       - uses: actions/checkout@v4
+         with:
+diff --git a/.github/workflows/validate-release-signing.yml b/.github/workflows/validate-release-signing.yml
+index 94bb88e..e8c4909 100644
+--- a/.github/workflows/validate-release-signing.yml
++++ b/.github/workflows/validate-release-signing.yml
+@@ -17,12 +17,14 @@ jobs:
+     steps:
+       - name: Checkout
+         uses: actions/checkout@v4
++        with:
++          submodules: recursive
+ 
+-      - name: Set up JDK 17
++      - name: Set up JDK 21
+         uses: actions/setup-java@v4
+         with:
+           distribution: zulu
+-          java-version: '17'
++          java-version: '21'
+ 
+       - name: Set up Android SDK
+         uses: android-actions/setup-android@v4
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 013230b..cb1f044 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -94,6 +94,9 @@ android {
+     productFlavors {
+         create("full") {
+             dimension = "distribution"
++            // SimpMusic's Android modules require API 26. Play stays on 24.
++            minSdk = 26
++            proguardFile(rootProject.file("third_party/SimpMusic/androidApp/proguard-rules.pro"))
+             buildConfigField("boolean", "IS_PLAY", "false")
+         }
+         create("play") {
+@@ -119,14 +122,18 @@ android {
+     }
+     
+     compileOptions {
+-        sourceCompatibility = JavaVersion.VERSION_17
+-        targetCompatibility = JavaVersion.VERSION_17
++        sourceCompatibility = JavaVersion.VERSION_21
++        targetCompatibility = JavaVersion.VERSION_21
++        isCoreLibraryDesugaringEnabled = true
+     }
+     
+     // Add compatibility configurations for older Android versions
+     packaging {
+         resources {
+             excludes += "/META-INF/{AL2.0,LGPL2.1}"
++            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
++            excludes += "META-INF/*.md"
++            excludes += "com/atilika/kuromoji/ipadic/*.bin"
+         }
+     }
+     
+@@ -141,7 +148,7 @@ android {
+ }
+ kotlin {
+     compilerOptions {
+-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
++        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+     }
+ }
+ 
+@@ -172,8 +179,28 @@ gradle.taskGraph.whenReady {
+     }
+ }
+ 
++// Same conflict rules as the upstream root build.
++configurations.configureEach {
++    resolutionStrategy {
++        force("com.github.TeamNewPipe:nanojson:c7a6c1c08d16b6d5ecded34758e6415e07be2166")
++        eachDependency {
++            if (requested.group == "com.charleskorn.kaml" && requested.name.startsWith("kaml")) {
++                useTarget("io.heapy.kotaml:${requested.name.replaceFirst("kaml", "kotaml")}:0.114.0")
++            }
++        }
++    }
++}
++
+ dependencies {
+-    implementation(project(":simpmusic-scraper"))
++    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
++
++    // Play keeps the small scraper bridge. Full gets the whole upstream app, which contains the same scraper.
++    "playImplementation"(project(":simpmusic-scraper"))
++    listOf("composeApp", "data", "domain", "common", "media3", "ktorExt", "kotlinYtmusicScraper").forEach {
++        "fullImplementation"("simpmusic:$it")
++    }
++    "fullImplementation"("androidx.appcompat:appcompat:1.8.0")
++    "fullImplementation"("com.eygraber:uri-kmp:0.0.21")
+ 
+     implementation(libs.androidx.core.ktx)
+     implementation("com.google.android.gms:play-services-auth:21.6.0")
+diff --git a/app/src/full/AndroidManifest.xml b/app/src/full/AndroidManifest.xml
+index 1171729..6245204 100644
+--- a/app/src/full/AndroidManifest.xml
++++ b/app/src/full/AndroidManifest.xml
+@@ -1,9 +1,77 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:tools="http://schemas.android.com/tools">
++
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
++    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
++    <uses-permission android:name="android.permission.CAMERA" />
++    <uses-permission android:name="android.permission.RECORD_AUDIO" />
++    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
++    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
++    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
++    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
++    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s" />
++    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
++    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
++    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
++    <uses-permission android:name="androidx.car.app.MEDIA_TEMPLATES" />
++    <uses-feature android:name="android.hardware.camera" android:required="false" />
++    <uses-feature android:name="android.hardware.microphone" android:required="false" />
++    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
++    <uses-feature android:name="android.hardware.wifi" android:required="false" />
++    <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
+     <!-- The Full edition downloads and installs APK updates outside Google Play. -->
+     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+ 
+-    <application>
++    <application android:name=".simp.LiquidFullApplication">
++        <activity
++            android:name=".simp.SimpActivity"
++            android:exported="false"
++            android:launchMode="singleTask"
++            android:supportsPictureInPicture="true"
++            android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
++            android:theme="@style/Theme.Simp" />
++
++        <service
++            android:name="com.maxrave.media3.service.SimpleMediaService"
++            android:exported="true"
++            android:foregroundServiceType="mediaPlayback"
++            android:stopWithTask="false">
++            <intent-filter>
++                <action android:name="androidx.media3.session.MediaSessionService" />
++                <action android:name="androidx.media3.session.MediaLibraryService" />
++                <action android:name="android.media.browse.MediaBrowserService" />
++            </intent-filter>
++        </service>
++        <service
++            android:name="com.maxrave.media3.service.download.MusicDownloadService"
++            android:exported="false"
++            android:foregroundServiceType="dataSync">
++            <intent-filter>
++                <action android:name="androidx.media3.exoplayer.downloadService.action.RESTART" />
++                <category android:name="android.intent.category.DEFAULT" />
++            </intent-filter>
++        </service>
++        <service
++            android:name="com.maxrave.media3.carapp.SimpMusicCarAppService"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="androidx.car.app.CarAppService" />
++                <category android:name="androidx.car.app.category.MEDIA" />
++            </intent-filter>
++        </service>
++        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
++        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="8" />
++
++        <provider
++            android:name=".simp.SimpFileProvider"
++            android:authorities="${applicationId}.FileProvider"
++            android:exported="false"
++            android:grantUriPermissions="true">
++            <meta-data
++                android:name="android.support.FILE_PROVIDER_PATHS"
++                android:resource="@xml/simp_provider_paths" />
++        </provider>
+         <provider
+             android:name="androidx.core.content.FileProvider"
+             android:authorities="${applicationId}.fileprovider"
+diff --git a/app/src/full/java/com/magickamy/liquid/simp/LiquidFullApplication.kt b/app/src/full/java/com/magickamy/liquid/simp/LiquidFullApplication.kt
+new file mode 100644
+index 0000000..01624c9
+--- /dev/null
++++ b/app/src/full/java/com/magickamy/liquid/simp/LiquidFullApplication.kt
+@@ -0,0 +1,81 @@
++/*
++ * Adapted from SimpMusic (https://github.com/maxrave-dev/SimpMusic)
++ * Copyright (C) 2023-present maxrave-dev and contributors
++ * GNU GPL v3.0 with additional terms under section 7. Modified for Liquid, 2026.
++ */
++package com.magickamy.liquid.simp
++
++import android.app.Application
++import android.os.Build
++import coil3.ImageLoader
++import coil3.PlatformContext
++import coil3.SingletonImageLoader
++import coil3.annotation.ExperimentalCoilApi
++import coil3.compose.preferEndFirstIntrinsicSize
++import coil3.disk.DiskCache
++import coil3.network.okhttp.OkHttpNetworkFetcherFactory
++import coil3.request.crossfade
++import com.magickamy.liquid.BuildConfig
++import com.maxrave.common.AppIdentity
++import com.maxrave.data.di.loader.loadAllModules
++import com.maxrave.ktorext.network.applyAppNetwork
++import com.maxrave.logger.Logger
++import com.maxrave.simpmusic.BuildKonfig
++import com.maxrave.simpmusic.carlights.carLightsModule
++import com.maxrave.simpmusic.di.viewModelModule
++import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
++import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
++import multiplatform.network.cmptoast.AppContext
++import okhttp3.OkHttpClient
++import okio.FileSystem
++import org.koin.android.ext.koin.androidContext
++import org.koin.core.context.loadKoinModules
++import org.koin.core.context.startKoin
++import org.simpmusic.discord.configDiscord
++import org.simpmusic.lastfm.configLastfm
++import java.io.File
++
++/** Koin must be ready at process start: Android can start SIMP's services without any screen. */
++class LiquidFullApplication : Application(), SingletonImageLoader.Factory {
++    override fun onCreate() {
++        super.onCreate()
++        Logger.enableFileLogging(File(filesDir, "logs").path)
++        configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
++        configDiscord(BuildKonfig.discordClientId)
++        startKoin {
++            androidContext(this@LiquidFullApplication)
++            loadAllModules(
++                AppIdentity(
++                    applicationId = BuildConfig.APPLICATION_ID,
++                    versionName = BuildConfig.VERSION_NAME,
++                    platform = "Android ${Build.VERSION.RELEASE}",
++                    isDevBuild = BuildConfig.DEBUG,
++                ),
++            )
++            loadKoinModules(viewModelModule)
++            loadKoinModules(carLightsModule)
++        }
++        AppContext.apply { set(applicationContext) }
++    }
++
++    @OptIn(ExperimentalCoilApi::class)
++    override fun newImageLoader(context: PlatformContext): ImageLoader {
++        lateinit var loader: ImageLoader
++        loader = ImageLoader.Builder(context)
++            .components {
++                add(SmallerArtworkInterceptor())
++                add(NetworkFirstInterceptor { loader })
++                add(OkHttpNetworkFetcherFactory(callFactory = { OkHttpClient.Builder().applyAppNetwork().build() }))
++            }
++            .diskCache(
++                DiskCache.Builder()
++                    .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "image_cache")
++                    .maxSizeBytes(256L * 1024 * 1024)
++                    .build(),
++            )
++            .crossfade(true)
++            .preferEndFirstIntrinsicSize(true)
++            .build()
++        return loader
++    }
++}
+diff --git a/app/src/full/java/com/magickamy/liquid/simp/SimpActivity.kt b/app/src/full/java/com/magickamy/liquid/simp/SimpActivity.kt
+new file mode 100644
+index 0000000..257c1df
+--- /dev/null
++++ b/app/src/full/java/com/magickamy/liquid/simp/SimpActivity.kt
+@@ -0,0 +1,100 @@
++/*
++ * Adapted from SimpMusic (https://github.com/maxrave-dev/SimpMusic)
++ * Copyright (C) 2023-present maxrave-dev and contributors
++ * GNU GPL v3.0 with additional terms under section 7. Modified for Liquid, 2026.
++ */
++package com.magickamy.liquid.simp
++
++import android.Manifest
++import android.content.ComponentName
++import android.content.Intent
++import android.content.ServiceConnection
++import android.content.pm.PackageManager
++import android.content.res.Configuration
++import android.os.Build
++import android.os.Bundle
++import android.os.IBinder
++import androidx.activity.compose.setContent
++import androidx.activity.enableEdgeToEdge
++import androidx.appcompat.app.AppCompatActivity
++import androidx.core.net.toUri
++import com.eygraber.uri.toKmpUriOrNull
++import com.maxrave.common.SELECTED_LANGUAGE
++import com.maxrave.domain.data.model.intent.GenericIntent
++import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
++import com.maxrave.media3.di.setServiceActivitySession
++import com.maxrave.media3.di.startService
++import com.maxrave.simpmusic.App
++import com.maxrave.simpmusic.utils.VersionManager
++import com.maxrave.simpmusic.viewModel.SharedViewModel
++import org.koin.android.ext.android.inject
++import org.koin.core.context.loadKoinModules
++import org.koin.dsl.module
++import java.util.Locale
++
++class SimpActivity : AppCompatActivity() {
++    private val viewModel: SharedViewModel by inject()
++    private val player: MediaPlayerHandler by inject()
++    private var bound = false
++
++    private val connection = object : ServiceConnection {
++        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
++            setServiceActivitySession(this@SimpActivity, SimpActivity::class.java, service)
++        }
++
++        override fun onServiceDisconnected(name: ComponentName?) = Unit
++    }
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        loadKoinModules(module { single<AppCompatActivity> { this@SimpActivity } })
++        VersionManager.initialize()
++        if (viewModel.getString(SELECTED_LANGUAGE) == null) {
++            viewModel.putString(SELECTED_LANGUAGE, Locale.getDefault().toLanguageTag())
++            viewModel.putString("location", Locale.getDefault().country.ifBlank { "US" })
++        }
++        player.pushPlayerError = { }
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
++            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
++        ) {
++            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
++        }
++        forwardIntent(intent)
++        viewModel.checkIsRestoring()
++        viewModel.getLocation()
++        enableEdgeToEdge()
++        setContent { App(viewModel) }
++    }
++
++    override fun onStart() {
++        super.onStart()
++        startService(this, connection)
++        bound = true
++        viewModel.isServiceRunning = true
++        viewModel.runSmartDownloadsIfDue()
++        viewModel.runPlaylistUpdatesIfDue()
++    }
++
++    override fun onStop() {
++        super.onStop()
++        if (bound) {
++            runCatching { unbindService(connection) }
++            bound = false
++        }
++    }
++
++    override fun onNewIntent(intent: Intent) {
++        super.onNewIntent(intent)
++        forwardIntent(intent)
++    }
++
++    override fun onConfigurationChanged(newConfig: Configuration) {
++        super.onConfigurationChanged(newConfig)
++        viewModel.activityRecreate()
++    }
++
++    private fun forwardIntent(intent: Intent) {
++        val data = (intent.data ?: intent.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull() ?: return
++        viewModel.setIntent(GenericIntent(action = intent.action, data = data, type = intent.type))
++    }
++}
+diff --git a/app/src/full/java/com/magickamy/liquid/simp/SimpEntry.kt b/app/src/full/java/com/magickamy/liquid/simp/SimpEntry.kt
+new file mode 100644
+index 0000000..3c03637
+--- /dev/null
++++ b/app/src/full/java/com/magickamy/liquid/simp/SimpEntry.kt
+@@ -0,0 +1,29 @@
++package com.magickamy.liquid.simp
++
++import android.content.Intent
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.material3.Button
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.unit.dp
++import com.magickamy.liquid.audio.AudioPlayerViewModel
++
++/** Full edition: the SIMP tab opens the complete SimpMusic-based environment. */
++@Composable
++@Suppress("UNUSED_PARAMETER")
++fun SimpEntry(audioPlayer: AudioPlayerViewModel, onOpenPlayer: () -> Unit) {
++    val context = LocalContext.current
++    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        Text("SIMP", style = MaterialTheme.typography.headlineSmall)
++        Text("Based on SimpMusic by maxrave-dev", style = MaterialTheme.typography.bodySmall)
++        Button(onClick = { context.startActivity(Intent(context, SimpActivity::class.java)) }) {
++            Text("Open SIMP")
++        }
++    }
++}
+diff --git a/app/src/full/java/com/magickamy/liquid/simp/SimpFileProvider.kt b/app/src/full/java/com/magickamy/liquid/simp/SimpFileProvider.kt
+new file mode 100644
+index 0000000..2d15450
+--- /dev/null
++++ b/app/src/full/java/com/magickamy/liquid/simp/SimpFileProvider.kt
+@@ -0,0 +1,6 @@
++package com.magickamy.liquid.simp
++
++import androidx.core.content.FileProvider
++
++/** Separate class so it does not collide with the updater's FileProvider in the merged manifest. */
++class SimpFileProvider : FileProvider()
+diff --git a/app/src/full/res/values/simp_themes.xml b/app/src/full/res/values/simp_themes.xml
+new file mode 100644
+index 0000000..3ab3470
+--- /dev/null
++++ b/app/src/full/res/values/simp_themes.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <style name="Theme.Simp" parent="Theme.AppCompat.DayNight.NoActionBar" />
++</resources>
+diff --git a/app/src/full/res/xml/automotive_app_desc.xml b/app/src/full/res/xml/automotive_app_desc.xml
+new file mode 100644
+index 0000000..94f5e91
+--- /dev/null
++++ b/app/src/full/res/xml/automotive_app_desc.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<automotiveApp>
++    <uses name="media" />
++    <uses name="template" />
++</automotiveApp>
+diff --git a/app/src/full/res/xml/simp_provider_paths.xml b/app/src/full/res/xml/simp_provider_paths.xml
+new file mode 100644
+index 0000000..ef4f316
+--- /dev/null
++++ b/app/src/full/res/xml/simp_provider_paths.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<paths>
++    <external-path
++        name="external_files"
++        path="." />
++    <cache-path
++        name="cache"
++        path="." />
++    <external-cache-path
++        name="external_cache"
++        path="." />
++</paths>
+diff --git a/app/src/main/java/com/magickamy/liquid/screens/PodcastsScreen.kt b/app/src/main/java/com/magickamy/liquid/screens/PodcastsScreen.kt
+index c1b6dbd..68fdabd 100644
+--- a/app/src/main/java/com/magickamy/liquid/screens/PodcastsScreen.kt
++++ b/app/src/main/java/com/magickamy/liquid/screens/PodcastsScreen.kt
+@@ -1,5 +1,6 @@
+ package com.magickamy.liquid.screens
+ 
++import com.magickamy.liquid.simp.SimpEntry
+ import android.Manifest
+ import android.content.pm.PackageManager
+ import android.os.Build
+@@ -176,7 +177,7 @@ fun PodcastsScreen(
+             audioState.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
+         }
+     } else if (section == AudioSection.SIMP) {
+-        SimpSection(audioPlayer = audioPlayer, onOpenPlayer = {
++        SimpEntry(audioPlayer = audioPlayer, onOpenPlayer = {
+             navController.navigate(AppScreens.AudioPlayer.route)
+         })
+     } else {
+diff --git a/app/src/play/java/com/magickamy/liquid/simp/SimpEntry.kt b/app/src/play/java/com/magickamy/liquid/simp/SimpEntry.kt
+new file mode 100644
+index 0000000..bc313a7
+--- /dev/null
++++ b/app/src/play/java/com/magickamy/liquid/simp/SimpEntry.kt
+@@ -0,0 +1,10 @@
++package com.magickamy.liquid.simp
++
++import androidx.compose.runtime.Composable
++import com.magickamy.liquid.audio.AudioPlayerViewModel
++import com.magickamy.liquid.screens.SimpSection
++
++@Composable
++fun SimpEntry(audioPlayer: AudioPlayerViewModel, onOpenPlayer: () -> Unit) {
++    SimpSection(audioPlayer = audioPlayer, onOpenPlayer = onOpenPlayer)
++}
+diff --git a/build.gradle.kts b/build.gradle.kts
+index d9f9584..4705be7 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -5,5 +5,5 @@ plugins {
+     alias(libs.plugins.kotlin.serialization) apply false
+     alias(libs.plugins.ksp) apply false
+     id("org.jetbrains.kotlin.multiplatform") version "2.5.0" apply false
+-    id("com.android.kotlin.multiplatform.library") version "9.1.1" apply false
++    id("com.android.kotlin.multiplatform.library") version "9.5.3" apply false
+ }
+diff --git a/gradle.properties b/gradle.properties
+index ce88c32..20fa6c7 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -1,7 +1,7 @@
+ # Project-wide Gradle settings.
+ # Keep the CI build within the GitHub Actions job budget by compiling
+ # independent modules concurrently while limiting memory pressure.
+-org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8
++org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+ org.gradle.parallel=true
+ org.gradle.caching=true
+ org.gradle.workers.max=2
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 454d8d6..9ed82c5 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -1,5 +1,5 @@
+ [versions]
+-agp = "9.4.1"
++agp = "9.5.3"
+ kotlin = "2.5.0"
+ coreKtx = "1.16.0"
+ junit = "4.13.2"
+diff --git a/gradle/wrapper/gradle-wrapper.properties b/gradle/wrapper/gradle-wrapper.properties
+index 7e7d24f..1a31fd1 100644
+--- a/gradle/wrapper/gradle-wrapper.properties
++++ b/gradle/wrapper/gradle-wrapper.properties
+@@ -1,6 +1,6 @@
+ distributionBase=GRADLE_USER_HOME
+ distributionPath=wrapper/dists
+-distributionUrl=https\://services.gradle.org/distributions/gradle-9.6.0-bin.zip
++distributionUrl=https\://services.gradle.org/distributions/gradle-9.8.1-bin.zip
+ networkTimeout=10000
+ validateDistributionUrl=true
+ zipStoreBase=GRADLE_USER_HOME
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index f956ab3..2afcebb 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -22,6 +22,15 @@ dependencyResolutionManagement {
+ }
+ 
+ rootProject.name = "Liquid"
++
++// The whole upstream SimpMusic build, with its own version catalog. Only the Full flavor consumes it.
++includeBuild("third_party/SimpMusic") {
++    dependencySubstitution {
++        listOf("composeApp", "data", "domain", "common", "media3", "ktorExt", "kotlinYtmusicScraper").forEach {
++            substitute(module("simpmusic:$it")).using(project(":$it"))
++        }
++    }
++}
+ include(
+     ":app",
+     ":simpmusic-common",
