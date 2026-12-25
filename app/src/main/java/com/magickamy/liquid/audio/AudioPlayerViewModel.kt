@@ -147,7 +147,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         if (tracks.isEmpty()) return
         val savedId = preferences.getString("current_media_id", null)
         val position = preferences.getLong("position_ms", 0L).coerceAtLeast(0L)
-        playQueue(savedId, false, position)
+        playQueue(savedId?.takeIf { id -> tracks.any { it.mediaId == id } } ?: tracks.first().mediaId, false, position)
     }
 
     fun playPodcastEpisode(
@@ -396,7 +396,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 }.getOrNull()
             }
         }
-        val index = playableTracks.indexOfFirst { it.mediaId == mediaId }
+        val index = if (mediaId == null) 0 else playableTracks.indexOfFirst { it.mediaId == mediaId }
         if (index < 0 || playableTracks.isEmpty()) {
             _state.update { it.copy(error = "The selected YouTube Music stream could not be resolved.") }
             return
