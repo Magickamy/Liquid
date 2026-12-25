@@ -234,11 +234,6 @@ class YouTubeMusicRepository(context: Context) {
                             ?.let(RelatedPage::fromMusicTwoRowItemRenderer)
                             ?.let { if (it is PlaylistItem) add(it.toLiquidPlaylist()) }
                     }
-                    section.musicPlaylistShelfRenderer?.contents.orEmpty().forEach { item ->
-                        item.musicTwoRowItemRenderer
-                            ?.let(RelatedPage::fromMusicTwoRowItemRenderer)
-                            ?.let { if (it is PlaylistItem) add(it.toLiquidPlaylist()) }
-                    }
                 }
             }.distinctBy { it.id }.take(MAX_LIBRARY_PLAYLISTS)
             playlistsCache = System.currentTimeMillis() to playlists
