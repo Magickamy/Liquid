@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,12 +55,14 @@ import coil.compose.AsyncImage
 import com.magickamy.liquid.audio.AudioPlayerViewModel
 import com.magickamy.liquid.audio.youtube.YouTubeMusicRepository
 import com.magickamy.liquid.audio.youtube.YouTubeMusicTrack
+import com.magickamy.liquid.audio.youtube.YouTubeMusicAlbum
+import com.magickamy.liquid.audio.youtube.YouTubeMusicPlaylist
 import com.magickamy.liquid.ui.theme.Liqueed
 import com.magickamy.liquid.ui.theme.liqueedSurface
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
-private enum class YouTubeMusicTab { FOR_YOU, NEW_RELEASES, SEARCH }
+private enum class YouTubeMusicTab { FOR_YOU, NEW_RELEASES, LIBRARY, SEARCH }
 
 @Composable
 fun YouTubeMusicSection(
@@ -72,6 +76,9 @@ fun YouTubeMusicSection(
     var showLogin by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(YouTubeMusicTab.FOR_YOU) }
     var tracks by remember { mutableStateOf<List<YouTubeMusicTrack>>(emptyList()) }
+    var albums by remember { mutableStateOf<List<YouTubeMusicAlbum>>(emptyList()) }
+    var playlists by remember { mutableStateOf<List<YouTubeMusicPlaylist>>(emptyList()) }
+    var selectedPlaylist by remember { mutableStateOf<YouTubeMusicPlaylist?>(null) }
     var query by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -81,18 +88,28 @@ fun YouTubeMusicSection(
             loading = true
             error = null
             try {
-                tracks = when (tab) {
+                when (tab) {
                     YouTubeMusicTab.FOR_YOU -> {
-                        if (!repository.isSignedIn) emptyList() else repository.forYou(force)
+                        tracks = if (!repository.isSignedIn) emptyList() else repository.forYou(force)
                     }
-                    YouTubeMusicTab.NEW_RELEASES -> repository.newReleases(force)
-                    YouTubeMusicTab.SEARCH -> if (query.isBlank()) emptyList() else repository.searchSongs(query)
+                    YouTubeMusicTab.NEW_RELEASES -> {
+                        tracks = repository.newReleases(force)
+                        albums = repository.newReleaseAlbums()
+                    }
+                    YouTubeMusicTab.LIBRARY -> {
+                        tracks = emptyList()
+                        if (repository.isSignedIn) playlists = repository.libraryPlaylists(force)
+                        else error = "Connect your YouTube Music account to view saved playlists."
+                    }
+                    YouTubeMusicTab.SEARCH -> tracks = if (query.isBlank()) emptyList() else repository.searchSongs(query)
                 }
                 signedIn = repository.isSignedIn
                 if (tracks.isEmpty() && tab == YouTubeMusicTab.FOR_YOU && !signedIn) {
                     error = "Sign in to your YouTube Music account to load your personal For You feed."
-                } else if (tracks.isEmpty()) {
+                } else if (tracks.isEmpty() && tab != YouTubeMusicTab.LIBRARY) {
                     error = "No tracks were returned. Check your connection and try again."
+                } else if (tab == YouTubeMusicTab.LIBRARY && playlists.isEmpty() && signedIn) {
+                    error = "No saved playlists were found in this account."
                 }
             } catch (e: Exception) {
                 error = e.message ?: "YouTube Music could not load this section."
@@ -102,7 +119,24 @@ fun YouTubeMusicSection(
         }
     }
 
+    fun openPlaylist(playlist: YouTubeMusicPlaylist) {
+        selectedPlaylist = playlist
+        scope.launch {
+            loading = true
+            error = null
+            try {
+                tracks = repository.playlistTracks(playlist.id)
+                if (tracks.isEmpty()) error = "This playlist has no playable tracks."
+            } catch (e: Exception) {
+                error = e.message ?: "Could not load this playlist."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     LaunchedEffect(selectedTab, signedIn) {
+        selectedPlaylist = null
         if (selectedTab != YouTubeMusicTab.SEARCH) loadFeed(selectedTab)
     }
 
@@ -138,6 +172,7 @@ fun YouTubeMusicSection(
                 val label = when (tab) {
                     YouTubeMusicTab.FOR_YOU -> "For You"
                     YouTubeMusicTab.NEW_RELEASES -> "New Releases"
+                    YouTubeMusicTab.LIBRARY -> "Library"
                     YouTubeMusicTab.SEARCH -> "Search"
                 }
                 if (selectedTab == tab) {
@@ -145,6 +180,17 @@ fun YouTubeMusicSection(
                 } else {
                     TextButton(onClick = { selectedTab = tab }, modifier = Modifier.weight(1f)) { Text(label) }
                 }
+            }
+        }
+
+        if (selectedTab == YouTubeMusicTab.LIBRARY && selectedPlaylist != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = {
+                    selectedPlaylist = null
+                    loadFeed(YouTubeMusicTab.LIBRARY, force = true)
+                }) { Text("Back to library") }
+                Text(selectedPlaylist?.title.orEmpty(), style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
@@ -170,16 +216,57 @@ fun YouTubeMusicSection(
             OutlinedButton(onClick = { showLogin = true }) { Text("Sign in to YouTube Music") }
         }
 
+        if (selectedTab == YouTubeMusicTab.NEW_RELEASES && albums.isNotEmpty()) {
+            Text("New albums", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                albums.forEach { album ->
+                    Column(
+                        modifier = Modifier.width(136.dp).clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                openPlaylist(YouTubeMusicPlaylist(album.playlistId, album.title, album.artist, album.artworkUrl, null))
+                            }.padding(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        AsyncImage(model = album.artworkUrl, contentDescription = null,
+                            modifier = Modifier.fillMaxWidth().height(136.dp).clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop)
+                        Text(album.title, style = MaterialTheme.typography.labelLarge, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis)
+                        Text(album.artist, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
         if (loading) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(tracks, key = { it.videoId }) { track ->
-                YouTubeMusicTrackRow(track) {
-                    audioPlayer.playYouTubeMusic(track)
-                    onOpenPlayer()
+            if (selectedTab == YouTubeMusicTab.LIBRARY && selectedPlaylist == null) {
+                items(playlists, key = { it.id }) { playlist ->
+                    YouTubeMusicPlaylistRow(playlist) { openPlaylist(playlist) }
+                }
+            } else {
+                items(tracks, key = { it.videoId }) { track ->
+                    YouTubeMusicTrackRow(track) {
+                        audioPlayer.playYouTubeMusic(track)
+                        onOpenPlayer()
+                    }
+                }
+            }
+            if (selectedTab == YouTubeMusicTab.LIBRARY && selectedPlaylist != null && tracks.isNotEmpty()) {
+                item {
+                    OutlinedButton(onClick = {
+                        audioPlayer.playYouTubeMusicQueue(tracks)
+                        onOpenPlayer()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Play playlist (${tracks.size} tracks)") }
                 }
             }
         }
@@ -196,6 +283,31 @@ fun YouTubeMusicSection(
                 loadFeed(YouTubeMusicTab.FOR_YOU, force = true)
             },
         )
+    }
+}
+
+@Composable
+private fun YouTubeMusicPlaylistRow(playlist: YouTubeMusicPlaylist, onOpen: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .liqueedSurface(RoundedCornerShape(18.dp), Liqueed.Control)
+            .clickable(onClick = onOpen)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AsyncImage(model = playlist.artworkUrl, contentDescription = null,
+            modifier = Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(playlist.title, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            Text(playlist.author.ifBlank { "YouTube Music" }, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            playlist.trackCount?.let { Text(it, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        androidx.compose.material3.Icon(Icons.Default.PlayArrow, contentDescription = "Open playlist",
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
     }
 }
 
