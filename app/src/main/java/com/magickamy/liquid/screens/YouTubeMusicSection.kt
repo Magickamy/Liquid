@@ -72,7 +72,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 private enum class YouTubeMusicTab { FOR_YOU, NEW_RELEASES, LIBRARY, SEARCH }
 
 @Composable
-fun YouTubeMusicSection(
+fun SimpSection(
     audioPlayer: AudioPlayerViewModel,
     onOpenPlayer: () -> Unit,
 ) {
@@ -108,21 +108,21 @@ fun YouTubeMusicSection(
                         if (repository.isSignedIn) playlists = repository.libraryPlaylists(force)
                         else {
                             playlists = emptyList()
-                            error = "Connect your YouTube Music account to view saved playlists."
+                            error = "Connect your SIMP account to view saved playlists."
                         }
                     }
                     YouTubeMusicTab.SEARCH -> tracks = if (query.isBlank()) emptyList() else repository.searchSongs(query)
                 }
                 signedIn = repository.isSignedIn
                 if (tracks.isEmpty() && tab == YouTubeMusicTab.FOR_YOU && !signedIn) {
-                    error = "Sign in to your YouTube Music account to load your personal For You feed."
+                    error = "Sign in to your SIMP account to load your personal For You feed."
                 } else if (tracks.isEmpty() && tab != YouTubeMusicTab.LIBRARY) {
                     error = "No tracks were returned. Check your connection and try again."
                 } else if (tab == YouTubeMusicTab.LIBRARY && playlists.isEmpty() && signedIn) {
                     error = "No saved playlists were found in this account."
                 }
             } catch (e: Exception) {
-                error = e.message ?: "YouTube Music could not load this section."
+                error = e.message ?: "SIMP could not load this section."
             } finally {
                 loading = false
             }
@@ -159,8 +159,8 @@ fun YouTubeMusicSection(
             androidx.compose.material3.Icon(Icons.Default.MusicNote, contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
             Column(Modifier.weight(1f)) {
-                Text("YouTube Music", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(if (signedIn) "Connected to your YouTube Music session" else "Browse music and sign in for personal recommendations",
+                Text("SIMP", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(if (signedIn) "Connected to your SIMP session" else "Browse music and sign in for personal recommendations",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (signedIn) {
@@ -235,9 +235,9 @@ fun YouTubeMusicSection(
         }
 
         if (selectedTab == YouTubeMusicTab.FOR_YOU && !signedIn) {
-            Text("YouTube Music sign-in is separate from the YouTube Data API connection.",
+            Text("SIMP sign-in is separate from the YouTube Data API connection.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { showLogin = true }) { Text("Sign in to YouTube Music") }
+            OutlinedButton(onClick = { showLogin = true }) { Text("Sign in to SIMP") }
         }
 
         if (selectedTab == YouTubeMusicTab.NEW_RELEASES && albums.isNotEmpty()) {
@@ -329,7 +329,7 @@ private fun YouTubeMusicPlaylistRow(playlist: YouTubeMusicPlaylist, onOpen: () -
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(playlist.title, style = MaterialTheme.typography.titleSmall, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
-            Text(playlist.author.ifBlank { "YouTube Music" }, style = MaterialTheme.typography.bodySmall,
+            Text(playlist.author.ifBlank { "SIMP" }, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             playlist.trackCount?.let { Text(it, style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -388,7 +388,7 @@ internal fun YouTubeMusicLoginDialog(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Sign in to YouTube Music", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("Sign in to SIMP", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text("Complete Google sign-in below. Liquid stores the resulting session cookie encrypted with Android Keystore.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -413,7 +413,7 @@ internal fun YouTubeMusicLoginDialog(
                                             if (onCookieCaptured(cookie)) onConnected()
                                             else {
                                                 submitted.set(false)
-                                                error = "Google sign-in completed, but YouTube Music did not provide a usable session."
+                                                error = "Google sign-in completed, but SIMP did not provide a usable session."
                                             }
                                         }
                                     }
