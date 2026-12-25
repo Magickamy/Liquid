@@ -228,7 +228,7 @@ private fun YouTubeMusicTrackRow(track: YouTubeMusicTrack, onPlay: () -> Unit) {
 }
 
 @Composable
-private fun YouTubeMusicLoginDialog(
+internal fun YouTubeMusicLoginDialog(
     onDismiss: () -> Unit,
     onCookieCaptured: suspend (String) -> Boolean,
     onConnected: () -> Unit,
