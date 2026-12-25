@@ -39,6 +39,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import com.magickamy.liquid.audio.youtube.YouTubeMusicRepository
 import com.magickamy.liquid.audio.youtube.YouTubeMusicTrack
+import com.magickamy.liquid.audio.youtube.TimedLyricsRepository
+import com.magickamy.liquid.audio.youtube.TimedLyricLine
 import java.security.MessageDigest
 
 data class AudioQueueEntry(
@@ -57,6 +59,7 @@ data class AudioPlayerUiState(
     val artworkUri: String? = null,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val lyrics: List<TimedLyricLine> = emptyList(),
     val speed: Float = 1f,
     val volume: Float = 1f,
     val shuffle: Boolean = false,
@@ -70,6 +73,8 @@ data class AudioPlayerUiState(
 class AudioPlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = PodcastDatabase.get(application).podcastDao()
     private val youtubeMusic = YouTubeMusicRepository(application)
+    private val timedLyrics = TimedLyricsRepository()
+    private var lyricsRequestedFor: String? = null
     private val preferences = application.getSharedPreferences("audio_player", Application.MODE_PRIVATE)
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -485,6 +490,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val metadata = item?.mediaMetadata
         val position = player.currentPosition.coerceAtLeast(0L)
         val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+        ensureTimedLyrics(item?.mediaId)
         _state.update {
             it.copy(
                 connected = true,
@@ -534,6 +540,21 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         )
                     }
                 }
+            }
+        }
+    }
+
+    private fun ensureTimedLyrics(mediaId: String?) {
+        if (lyricsRequestedFor == mediaId) return
+        lyricsRequestedFor = mediaId
+        _state.update { it.copy(lyrics = emptyList()) }
+        if (mediaId.isNullOrBlank()) return
+        viewModelScope.launch {
+            val track = dao.audioTrack(mediaId)
+            if (track?.sourceType != "YOUTUBE_MUSIC") return@launch
+            val lines = timedLyrics.find(track.title, track.artist.orEmpty(), track.durationMs)
+            if (lyricsRequestedFor == mediaId) {
+                _state.update { it.copy(lyrics = lines) }
             }
         }
     }
