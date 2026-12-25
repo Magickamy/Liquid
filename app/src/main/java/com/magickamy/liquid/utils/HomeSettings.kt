@@ -12,7 +12,7 @@ object HomeSettings {
     private const val PREFS = "launcher_home"
 
     /** Where the hero slider gets its banners. */
-    enum class BannerSource { LATEST, YOUTUBE_SUGGESTED, YOUTUBE_MUSIC, YOUTUBE_SUBSCRIPTIONS }
+    enum class BannerSource { LATEST, YOUTUBE_SUGGESTED, YOUTUBE_MUSIC, YOUTUBE_SUBSCRIPTIONS, YOUTUBE_MUSIC_FOR_YOU, YOUTUBE_MUSIC_NEW_RELEASES }
 
     /** Bumped whenever a setting changes so the UI reloads. */
     var changes by mutableIntStateOf(0)
