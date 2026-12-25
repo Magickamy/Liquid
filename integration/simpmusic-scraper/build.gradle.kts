@@ -15,6 +15,8 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir(rootProject.file("third_party/SimpMusic/core/service/kotlinYtmusicScraper/src/commonMain/kotlin"))
+            kotlin.srcDir(rootProject.file("integration/simpmusic-domain/src/commonMain/kotlin"))
+            kotlin.srcDir(rootProject.file("integration/simpmusic-ktor/src/commonMain/kotlin"))
             dependencies {
                 api(project(":simpmusic-common"))
                 api(project(":simpmusic-domain"))
@@ -37,6 +39,7 @@ kotlin {
 
         androidMain {
             kotlin.srcDir(rootProject.file("third_party/SimpMusic/core/service/kotlinYtmusicScraper/src/androidMain/kotlin"))
+            kotlin.srcDir(rootProject.file("integration/simpmusic-ktor/src/androidMain/kotlin"))
             dependencies {
                 implementation("org.jetbrains.kotlin:kotlin-reflect:2.5.0")
                 implementation("io.github.maxrave-dev:ffmpeg-kit-audio:6.0.1")
