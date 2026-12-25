@@ -193,7 +193,8 @@ fun DarkNamaTheme(
     // Neon uses a dark base regardless of the light/system mode; the other
     // styles retain the user's chosen light/dark preference.
     val darkTheme = themeSettings.style == VisualStyle.NEON_GLASS ||
-        themeSettings.style == VisualStyle.LIQUID_GLASS || when (themeSettings.themeMode) {
+        themeSettings.style == VisualStyle.LIQUID_GLASS ||
+        themeSettings.style == VisualStyle.SIMPMUSIC_PANEL || when (themeSettings.themeMode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -212,6 +213,7 @@ fun DarkNamaTheme(
     // theme is now deterministic and matches the app's brand colour.
     val style = themeSettings.style
     val liquid = style == VisualStyle.LIQUID_GLASS
+    val panel = style == VisualStyle.SIMPMUSIC_PANEL
     // Panel opacity: ~0.82 (nearly solid) down to ~0.26 (very clear) as transparency rises.
     val glassAlpha = 0.82f - 0.56f * themeSettings.glassTransparency.coerceIn(0f, 1f)
     val background = if (darkTheme) when (style) {
@@ -219,18 +221,21 @@ fun DarkNamaTheme(
         VisualStyle.GLASS -> Color(0xFF101624)
         VisualStyle.NEON_GLASS -> Color(0xFF060919)
         VisualStyle.LIQUID_GLASS -> Color(0xFF0D0F12)
+        VisualStyle.SIMPMUSIC_PANEL -> Color(0xFF080B12)
     } else if (style == VisualStyle.GLASS) Color(0xFFE5EEFA) else Color(0xFFFFFBFE)
     val surface = if (darkTheme) when (style) {
         VisualStyle.DEFAULT -> Color(0xFF1E1E1E)
         VisualStyle.GLASS -> Color(0xCC273249)
         VisualStyle.NEON_GLASS -> Color(0xBF142039)
         VisualStyle.LIQUID_GLASS -> Color(0xFF24272D).copy(alpha = glassAlpha)
+        VisualStyle.SIMPMUSIC_PANEL -> Color(0xFF111827)
     } else if (style == VisualStyle.GLASS) Color(0xDCF7FAFF) else Color(0xFFFFFBFE)
     val surfaceVariant = if (darkTheme) when (style) {
         VisualStyle.DEFAULT -> Color(0xFF2D2D2D)
         VisualStyle.GLASS -> Color(0xD4384560)
         VisualStyle.NEON_GLASS -> Color(0xD41C2A49)
         VisualStyle.LIQUID_GLASS -> Color(0xFF353A42).copy(alpha = glassAlpha * 0.9f)
+        VisualStyle.SIMPMUSIC_PANEL -> Color(0xFF1B2638)
     } else if (style == VisualStyle.GLASS) Color(0xD3DAE7F5) else Color(0xFFE7E0EC)
     // Persist the actual swatch; derive a legible shade only for rendering text and controls.
     val primary = readableAccent(themeSettings.primaryColor, darkTheme,
@@ -274,14 +279,14 @@ fun DarkNamaTheme(
     }
     // Menus, dialogs and text fields read the surfaceContainer* roles: keep them warm and
     // almost-solid so text stays legible, and give outlines a soft glass-edge tone.
-    val colorScheme = if (liquid) baseScheme.copy(
+    val colorScheme = if (liquid || panel) baseScheme.copy(
         outline = Color.White.copy(alpha = 0.28f),
         outlineVariant = Color.White.copy(alpha = 0.14f),
-        surfaceContainerLowest = Color(0xE6101216),
-        surfaceContainerLow = Color(0xE61A1D22),
-        surfaceContainer = Color(0xEB23272D),
-        surfaceContainerHigh = Color(0xF02D3239),
-        surfaceContainerHighest = Color(0xF0383E46)
+        surfaceContainerLowest = if (panel) Color(0xF0080D16) else Color(0xE6101216),
+        surfaceContainerLow = if (panel) Color(0xF0101826) else Color(0xE61A1D22),
+        surfaceContainer = if (panel) Color(0xF0182435) else Color(0xEB23272D),
+        surfaceContainerHigh = if (panel) Color(0xF0202E43) else Color(0xF02D3239),
+        surfaceContainerHighest = if (panel) Color(0xF0293A52) else Color(0xF0383E46)
     ) else baseScheme
     
     val view = LocalView.current
@@ -301,7 +306,7 @@ fun DarkNamaTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        shapes = if (liquid) liquidShapes else Shapes(),
+        shapes = if (liquid || panel) liquidShapes else Shapes(),
         typography = appTypography(fontFamily)
     ) {
         // Both setContent activities use this theme. Supply the background's content
@@ -331,10 +336,15 @@ private fun StyleBackdrop(style: VisualStyle, content: @Composable () -> Unit) {
     )) {
         if (canBlur) {
             // Read the pulse only in the draw phase: no recomposition on each frame.
-            val pulse = if (style == VisualStyle.NEON_GLASS) {
-                rememberInfiniteTransition(label = "neonBackdrop").animateFloat(0.12f, 0.26f,
-                    animationSpec = infiniteRepeatable(tween(3200), RepeatMode.Reverse),
-                    label = "neonGlow")
+            val pulse = if (style == VisualStyle.NEON_GLASS || style == VisualStyle.SIMPMUSIC_PANEL) {
+                rememberInfiniteTransition(label = "styleBackdrop").animateFloat(
+                    if (style == VisualStyle.SIMPMUSIC_PANEL) 0.06f else 0.12f,
+                    if (style == VisualStyle.SIMPMUSIC_PANEL) 0.14f else 0.26f,
+                    animationSpec = infiniteRepeatable(
+                        tween(if (style == VisualStyle.SIMPMUSIC_PANEL) 6200 else 3200),
+                        RepeatMode.Reverse
+                    ),
+                    label = "styleGlow")
             } else null
             Box(Modifier.matchParentSize().blur(28.dp).drawBehind {
                 val glow = pulse?.value ?: 0.12f
