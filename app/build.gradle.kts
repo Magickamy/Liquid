@@ -94,6 +94,9 @@ android {
     productFlavors {
         create("full") {
             dimension = "distribution"
+            // SimpMusic's Android modules require API 26. Play stays on 24.
+            minSdk = 26
+            proguardFile(rootProject.file("third_party/SimpMusic/androidApp/proguard-rules.pro"))
             buildConfigField("boolean", "IS_PLAY", "false")
         }
         create("play") {
@@ -119,14 +122,18 @@ android {
     }
     
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+        isCoreLibraryDesugaringEnabled = true
     }
     
     // Add compatibility configurations for older Android versions
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            excludes += "META-INF/*.md"
+            excludes += "com/atilika/kuromoji/ipadic/*.bin"
         }
     }
     
@@ -141,7 +148,7 @@ android {
 }
 kotlin {
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
     }
 }
 
@@ -172,8 +179,28 @@ gradle.taskGraph.whenReady {
     }
 }
 
+// Same conflict rules as the upstream root build.
+configurations.configureEach {
+    resolutionStrategy {
+        force("com.github.TeamNewPipe:nanojson:c7a6c1c08d16b6d5ecded34758e6415e07be2166")
+        eachDependency {
+            if (requested.group == "com.charleskorn.kaml" && requested.name.startsWith("kaml")) {
+                useTarget("io.heapy.kotaml:${requested.name.replaceFirst("kaml", "kotaml")}:0.114.0")
+            }
+        }
+    }
+}
+
 dependencies {
-    implementation(project(":simpmusic-scraper"))
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+
+    // Play keeps the small scraper bridge. Full gets the whole upstream app, which contains the same scraper.
+    "playImplementation"(project(":simpmusic-scraper"))
+    listOf("composeApp", "data", "domain", "common", "media3", "ktorExt", "kotlinYtmusicScraper").forEach {
+        "fullImplementation"("simpmusic:$it")
+    }
+    "fullImplementation"("androidx.appcompat:appcompat:1.8.0")
+    "fullImplementation"("com.eygraber:uri-kmp:0.0.21")
 
     implementation(libs.androidx.core.ktx)
     implementation("com.google.android.gms:play-services-auth:21.6.0")

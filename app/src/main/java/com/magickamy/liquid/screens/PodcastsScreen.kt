@@ -1,5 +1,6 @@
 package com.magickamy.liquid.screens
 
+import com.magickamy.liquid.simp.SimpEntry
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -176,7 +177,7 @@ fun PodcastsScreen(
             audioState.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
         }
     } else if (section == AudioSection.SIMP) {
-        SimpSection(audioPlayer = audioPlayer, onOpenPlayer = {
+        SimpEntry(audioPlayer = audioPlayer, onOpenPlayer = {
             navController.navigate(AppScreens.AudioPlayer.route)
         })
     } else {

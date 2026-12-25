@@ -22,6 +22,15 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Liquid"
+
+// The whole upstream SimpMusic build, with its own version catalog. Only the Full flavor consumes it.
+includeBuild("third_party/SimpMusic") {
+    dependencySubstitution {
+        listOf("composeApp", "data", "domain", "common", "media3", "ktorExt", "kotlinYtmusicScraper").forEach {
+            substitute(module("simpmusic:$it")).using(project(":$it"))
+        }
+    }
+}
 include(
     ":app",
     ":simpmusic-common",
