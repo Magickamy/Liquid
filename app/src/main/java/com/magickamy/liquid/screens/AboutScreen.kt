@@ -68,7 +68,7 @@ fun AboutScreen(navController: NavController?) {
         ) {
             Text("YouTube Music integration", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                "Powered in part by SimpMusic (Copyright Maxrave-dev and contributors). SimpMusic is licensed under GNU GPL v3.0. The integrated YouTube Music components and the combined Liquid distribution are subject to GPL-3.0 terms. Source code and license notices are available in the Liquid source repository.",
+                "Based on SimpMusic by maxrave-dev - https://github.com/maxrave-dev/SimpMusic. SimpMusic material is licensed under GNU GPL v3.0 with additional terms under Section 7. Liquid is an independent modified work and is not affiliated with the upstream project.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
