@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.magickamy.liquid.R
 import com.magickamy.liquid.utils.GoogleAuth
+import com.magickamy.liquid.audio.youtube.YouTubeMusicRepository
 import com.magickamy.liquid.utils.HomeSettings
 
 /** Chooses where the hero slider's banners come from. */
@@ -40,6 +41,7 @@ fun BannerSourceDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     var selected by remember { mutableStateOf(HomeSettings.bannerSource(context)) }
     val signedIn = remember { GoogleAuth.hasYouTube(context) }
+    val musicSignedIn = remember { YouTubeMusicRepository(context).isSignedIn }
     val shape = RoundedCornerShape(14.dp)
     val rim = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.45f),
         Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.25f)))
@@ -74,11 +76,16 @@ fun BannerSourceDialog(onDismiss: () -> Unit) {
                 Option(HomeSettings.BannerSource.LATEST, R.string.banner_source_latest, false)
                 Option(HomeSettings.BannerSource.YOUTUBE_SUGGESTED, R.string.banner_source_youtube, true)
                 Option(HomeSettings.BannerSource.YOUTUBE_MUSIC, R.string.banner_source_youtube_music, true)
+                Option(HomeSettings.BannerSource.YOUTUBE_MUSIC_FOR_YOU, R.string.banner_source_youtube_music_for_you, false)
+                Option(HomeSettings.BannerSource.YOUTUBE_MUSIC_NEW_RELEASES, R.string.banner_source_youtube_music_new_releases, false)
                 Option(HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS, R.string.banner_source_subs, true)
                 // Google TV's own suggestions cannot be read by other apps (Android keeps them private).
                 Text("○  " + stringResource(R.string.banner_source_googletv), color = Color.White.copy(alpha = 0.35f),
                     fontSize = 16.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                 Text(stringResource(R.string.banner_source_note), color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
+                if (!musicSignedIn) {
+                    Text(stringResource(R.string.banner_source_music_signin), color = Color(0xFFFFB46B), fontSize = 13.sp)
+                }
                 if (!signedIn) {
                     Text(stringResource(R.string.banner_source_signin), color = Color(0xFFFFB46B), fontSize = 13.sp)
                 }
