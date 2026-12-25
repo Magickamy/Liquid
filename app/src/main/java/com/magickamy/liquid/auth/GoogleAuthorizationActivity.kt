@@ -8,6 +8,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 
 /**
@@ -34,16 +36,34 @@ class GoogleAuthorizationActivity : ComponentActivity() {
             ActivityResultContracts.StartIntentSenderForResult()
         ) { activityResult ->
             val data = activityResult.data
-            if (activityResult.resultCode != RESULT_OK || data == null) {
-                finishWithError("Google authorization was cancelled.")
-            } else {
-                try {
-                    val result = Identity.getAuthorizationClient(this)
-                        .getAuthorizationResultFromIntent(data)
-                    finishWithResult(result.accessToken, result.grantedScopes)
-                } catch (error: Exception) {
-                    finishWithError(error.message ?: "Google authorization failed.")
+            if (data == null) {
+                finishWithError(
+                    if (activityResult.resultCode == RESULT_CANCELED) {
+                        "Google authorization was cancelled."
+                    } else {
+                        "Google returned an empty authorization result."
+                    }
+                )
+                return@registerForActivityResult
+            }
+
+            // Google may return a useful authorization error in the result Intent even when
+            // resultCode is not RESULT_OK. Always let the Identity API decode that result;
+            // checking resultCode first masks real failures as a generic user cancellation.
+            try {
+                val result = Identity.getAuthorizationClient(this)
+                    .getAuthorizationResultFromIntent(data)
+                finishWithResult(result.accessToken, result.grantedScopes)
+            } catch (error: ApiException) {
+                val message = if (error.statusCode == CommonStatusCodes.CANCELED) {
+                    "Google authorization was cancelled."
+                } else {
+                    "Google authorization failed (" + error.statusCode + "): " +
+                        (error.statusMessage ?: error.message ?: "Unknown Google authorization error.")
                 }
+                finishWithError(message)
+            } catch (error: Exception) {
+                finishWithError(error.message ?: "Google authorization failed.")
             }
         }
         if (savedInstanceState != null) return
