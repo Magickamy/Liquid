@@ -86,7 +86,7 @@ class YouTubeMusicRepository(context: Context) {
             applySession()
             scraper.search(term, YouTube.SearchFilter.FILTER_SONG).getOrThrow().items
                 .filterIsInstance<SongItem>()
-                .map(SongItem::toLiquidTrack)
+                .map { it.toLiquidTrack() }
         }
     }
 
@@ -128,7 +128,7 @@ class YouTubeMusicRepository(context: Context) {
             }
             applySession()
             val result = scraper.newRelease().getOrThrow()
-            val tracks = result.musicVideo.map(VideoItem::toLiquidTrack).distinctBy { it.videoId }.take(MAX_HOME_ITEMS)
+            val tracks = result.musicVideo.map { it.toLiquidTrack() }.distinctBy { it.videoId }.take(MAX_HOME_ITEMS)
             val albums = result.released.map { album ->
                 YouTubeMusicAlbum(
                     browseId = album.browseId,
