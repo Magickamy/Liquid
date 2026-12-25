@@ -347,6 +347,8 @@
     <string name="selected">Selected</string>
     <string name="style_liquid_glass">Liquid Glass</string>
     <string name="style_liquid_glass_hint">Clear dark glass over your wallpaper with a warm glow</string>
+    <string name="style_simpmusic_panel">Liquid Panel</string>
+    <string name="style_simpmusic_panel_hint">Dark panels with subtle, low-cost animated backgrounds</string>
     <string name="color_orange">Orange</string>
     <string name="wallpaper_title">Wallpaper</string>
     <string name="wallpaper_choose">Choose wallpaper</string>
