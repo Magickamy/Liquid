@@ -13,7 +13,7 @@ git submodule update --init --recursive
 
 ## Integration boundaries
 
-SimpMusic is a full Compose Multiplatform application split across Android, common, data, domain, media, and service modules. Liquid is a single-module Android application with an existing Media3 playback service and its own navigation, persistence, and visual system. The integration must therefore be performed as a staged port, not by replacing Liquid's application entry point or blindly including the upstream app module.
+SimpMusic is a full Compose Multiplatform application split across Android, common, data, domain, media, and service modules. Liquid is a single-module Android application with an existing Media3 playback service and its own navigation, persistence, and visual system. The integration must therefore be performed as a staged port, not by replacing Liquid's application entry point or blindly including the upstream app module. The pinned SimpMusic revision currently targets Kotlin 2.5.0, Compose Multiplatform 1.13.0, Android compile SDK 37, and a Kotlin Multiplatform module graph; Liquid currently targets Kotlin 2.0.21, Compose BOM 2024.09.00, compile SDK 36, and a single Android app module. Its YouTube scraper also depends on upstream `common`, `domain`, and `ktorExt` modules plus Ktor, QuickJS, PipePipe, and Brave extractors. A direct Gradle include would cause a broad toolchain migration and dependency collision risk. The implementation should isolate and adapt the required Android runtime surface first, upgrading the global toolchain only if compatibility testing proves it necessary.
 
 The intended integration sequence is:
 
