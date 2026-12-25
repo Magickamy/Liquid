@@ -353,6 +353,8 @@ fun SettingsScreen(
                     HomeSettings.BannerSource.YOUTUBE_SUGGESTED -> R.string.banner_source_youtube
                     HomeSettings.BannerSource.YOUTUBE_MUSIC -> R.string.banner_source_youtube_music
                     HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS -> R.string.banner_source_subs
+                    HomeSettings.BannerSource.YOUTUBE_MUSIC_FOR_YOU -> R.string.banner_source_youtube_music_for_you
+                    HomeSettings.BannerSource.YOUTUBE_MUSIC_NEW_RELEASES -> R.string.banner_source_youtube_music_new_releases
                 }),
                 onClick = { showBannerSource = true },
                 modifier = Modifier.tvFocusItem("settings-banner-source")
