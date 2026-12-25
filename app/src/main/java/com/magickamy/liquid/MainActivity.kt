@@ -327,8 +327,8 @@ fun MainScreen(
     
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = if (LocalVisualStyle.current == VisualStyle.DEFAULT)
-            MaterialTheme.colorScheme.background else Color.Transparent,
+        containerColor = if (LocalVisualStyle.current == VisualStyle.DEFAULT &&
+            themeSettings.wallpaperVersion == 0L) MaterialTheme.colorScheme.background else Color.Transparent,
         bottomBar = {
             // Only show bottom bar if the current screen requires it and we're not on splash
             // and we're not on TV (TV uses sidebar instead)
