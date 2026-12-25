@@ -287,6 +287,7 @@ class YouTubeMusicRepository(context: Context) {
         forYouCache = null
         releasesCache = null
         albumsCache = null
+        playlistsCache = null
     }
 
     private fun PlaylistItem.toLiquidPlaylist() = YouTubeMusicPlaylist(
