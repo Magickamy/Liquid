@@ -1,0 +1,1 @@
+Temporary CI validation marker for PR #34. No application behavior.
