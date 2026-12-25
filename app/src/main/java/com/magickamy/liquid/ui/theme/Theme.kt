@@ -317,24 +317,34 @@ fun DarkNamaTheme(
         ) {
             if (style == VisualStyle.DEFAULT || !showStyleBackdrop) content()
             else if (liquid) LiquidBackdrop(themeSettings, content)
-            else StyleBackdrop(style, content)
+            else StyleBackdrop(style, themeSettings, content)
         }
     }
 }
 
 /** A single blurred accent layer, never a per-card backdrop blur. No blur on TV/low-RAM/API <31. */
 @Composable
-private fun StyleBackdrop(style: VisualStyle, content: @Composable () -> Unit) {
+private fun StyleBackdrop(
+    style: VisualStyle,
+    settings: ThemeSettings,
+    content: @Composable () -> Unit
+) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val lowRam = (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !lowRam && !DeviceUtils.isTv(context)
-    Box(modifier = Modifier.fillMaxSize().background(
-        Brush.linearGradient(listOf(colors.background,
-            lerp(colors.background, colors.primary, if (style == VisualStyle.NEON_GLASS) 0.17f else 0.10f),
-            lerp(colors.background, colors.secondary, 0.12f), colors.background))
-    )) {
-        if (canBlur) {
+    val hasWallpaper = settings.wallpaperVersion != 0L
+    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        if (hasWallpaper) {
+            WallpaperLayer(settings.wallpaperVersion, settings.wallpaperBlur, settings.wallpaperDim)
+        } else {
+            Box(Modifier.fillMaxSize().background(
+                Brush.linearGradient(listOf(colors.background,
+                    lerp(colors.background, colors.primary, if (style == VisualStyle.NEON_GLASS) 0.17f else 0.10f),
+                    lerp(colors.background, colors.secondary, 0.12f), colors.background))
+            ))
+        }
+        if (canBlur && !hasWallpaper) {
             // Read the pulse only in the draw phase: no recomposition on each frame.
             val pulse = if (style == VisualStyle.NEON_GLASS || style == VisualStyle.SIMPMUSIC_PANEL) {
                 rememberInfiniteTransition(label = "styleBackdrop").animateFloat(
