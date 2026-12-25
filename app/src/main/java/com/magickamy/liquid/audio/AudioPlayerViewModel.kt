@@ -188,29 +188,38 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /** Resolve a fresh YouTube CDN URL and hand playback to Liquid's existing Media3 session. */
-    fun playYouTubeMusic(track: YouTubeMusicTrack) {
+    fun playYouTubeMusic(track: YouTubeMusicTrack) = playYouTubeMusicQueue(listOf(track))
+
+    /** Store a bounded playlist queue and resolve fresh stream URLs through the existing Media3 session. */
+    fun playYouTubeMusicQueue(tracks: List<YouTubeMusicTrack>, startVideoId: String? = null) {
+        if (tracks.isEmpty()) return
         viewModelScope.launch {
             try {
-                val entity = AudioTrackEntity(
-                    mediaId = "ytmusic:${track.videoId}",
-                    uri = "",
-                    title = track.title,
-                    artist = track.artist,
-                    album = track.album,
-                    artworkUri = track.artworkUrl,
-                    durationMs = track.durationMs,
-                    sourceType = "YOUTUBE_MUSIC",
-                    feedKey = null,
-                    episodeKey = null,
-                    addedAtMs = System.currentTimeMillis(),
-                )
-                dao.putAudioTrack(entity)
-                dao.replaceAudioQueue(listOf(entity.mediaId))
-                playQueue(entity.mediaId, true)
+                val queue = tracks.take(20).map { track ->
+                    AudioTrackEntity(
+                        mediaId = "ytmusic:${track.videoId}",
+                        uri = "",
+                        title = track.title,
+                        artist = track.artist,
+                        album = track.album,
+                        artworkUri = track.artworkUrl,
+                        durationMs = track.durationMs,
+                        sourceType = "YOUTUBE_MUSIC",
+                        feedKey = null,
+                        episodeKey = null,
+                        addedAtMs = System.currentTimeMillis(),
+                    )
+                }
+                dao.putAudioTracks(queue)
+                dao.replaceAudioQueue(queue.map { it.mediaId })
+                val selectedId = startVideoId?.let { "ytmusic:$it" }
+                    ?.takeIf { id -> queue.any { it.mediaId == id } }
+                    ?: queue.first().mediaId
+                playQueue(selectedId, true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                _state.update { it.copy(error = error.message ?: "Unable to play this YouTube Music track") }
+                _state.update { it.copy(error = error.message ?: "Unable to play this YouTube Music queue") }
             }
         }
     }
