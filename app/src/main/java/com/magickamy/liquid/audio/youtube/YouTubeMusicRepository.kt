@@ -1,0 +1,206 @@
+package com.magickamy.liquid.audio.youtube
+
+import android.content.Context
+import com.maxrave.kotlinytmusicscraper.YouTube
+import com.maxrave.kotlinytmusicscraper.models.SongItem
+import com.maxrave.kotlinytmusicscraper.models.VideoItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * Liquid-facing adapter over the pinned SimpMusic YouTube Music runtime.
+ *
+ * The scraper owns InnerTube requests and stream extraction. Liquid owns account storage, UI,
+ * queue persistence and Media3 playback. Cookie values are never logged or stored in plain text.
+ */
+data class YouTubeMusicTrack(
+    val videoId: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val artworkUrl: String,
+    val durationMs: Long?,
+    val isVideo: Boolean = false,
+)
+
+data class YouTubeMusicAlbum(
+    val browseId: String,
+    val playlistId: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String,
+    val year: Int?,
+)
+
+data class YouTubeMusicStream(
+    val url: String,
+    val mimeType: String,
+    val bitrate: Int,
+    val expiresInSeconds: Int,
+)
+
+class YouTubeMusicRepository(context: Context) {
+    private val appContext = context.applicationContext
+    private val scraper = YouTube()
+    private val requestMutex = Mutex()
+
+    @Volatile private var forYouCache: Pair<Long, List<YouTubeMusicTrack>>? = null
+    @Volatile private var releasesCache: Pair<Long, List<YouTubeMusicTrack>>? = null
+    @Volatile private var albumsCache: Pair<Long, List<YouTubeMusicAlbum>>? = null
+
+    val isSignedIn: Boolean
+        get() = !loadCookie().isNullOrBlank()
+
+    private fun loadCookie(): String? =
+        com.magickamy.liquid.utils.TokenStore.loadSecure(appContext, COOKIE_KEY)
+            ?.takeIf { it.isNotBlank() }
+
+    private fun applySession() {
+        scraper.cookie = loadCookie()
+    }
+
+    suspend fun saveCookie(cookie: String): Boolean = withContext(Dispatchers.IO) {
+        val normalized = cookie.trim().replace(Regex("\\s+"), " ")
+        if (normalized.isBlank()) return@withContext false
+        val hasGoogleSession = listOf("SAPISID=", "__Secure-3PAPISID=", "__Secure-1PAPISID=")
+            .any(normalized::contains)
+        if (!hasGoogleSession) return@withContext false
+        com.magickamy.liquid.utils.TokenStore.saveSecure(appContext, COOKIE_KEY, normalized)
+        requestMutex.withLock { scraper.cookie = normalized }
+        invalidateCaches()
+        true
+    }
+
+    suspend fun disconnect() = withContext(Dispatchers.IO) {
+        com.magickamy.liquid.utils.TokenStore.clearSecure(appContext, COOKIE_KEY)
+        requestMutex.withLock { scraper.cookie = null }
+        invalidateCaches()
+    }
+
+    suspend fun searchSongs(query: String): List<YouTubeMusicTrack> = withContext(Dispatchers.IO) {
+        val term = query.trim()
+        if (term.isBlank()) return@withContext emptyList()
+        requestMutex.withLock {
+            applySession()
+            scraper.search(term, YouTube.SearchFilter.FILTER_SONG).getOrThrow().items
+                .filterIsInstance<SongItem>()
+                .map(SongItem::toLiquidTrack)
+        }
+    }
+
+    /** YouTube Music's actual mixed-for-you feed, not the YouTube Data API trending chart. */
+    suspend fun forYou(forceRefresh: Boolean = false): List<YouTubeMusicTrack> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        forYouCache?.takeIf { !forceRefresh && now - it.first < HOME_CACHE_MS }?.let { return@withContext it.second }
+        requestMutex.withLock {
+            val cached = forYouCache
+            if (!forceRefresh && cached != null && System.currentTimeMillis() - cached.first < HOME_CACHE_MS) {
+                return@withContext cached.second
+            }
+            applySession()
+            val result = scraper.browse("FEmusic_mixed_for_you", null).getOrThrow()
+            val tracks = result.items.asSequence().flatMap { it.items.asSequence() }
+                .mapNotNull { item ->
+                    when (item) {
+                        is SongItem -> item.toLiquidTrack()
+                        is VideoItem -> item.toLiquidTrack()
+                        else -> null
+                    }
+                }
+                .distinctBy { it.videoId }
+                .take(MAX_HOME_ITEMS)
+                .toList()
+            if (tracks.isNotEmpty()) forYouCache = System.currentTimeMillis() to tracks
+            tracks
+        }
+    }
+
+    /** New-release music videos are directly playable; album shelves are exposed separately. */
+    suspend fun newReleases(forceRefresh: Boolean = false): List<YouTubeMusicTrack> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        releasesCache?.takeIf { !forceRefresh && now - it.first < RELEASE_CACHE_MS }?.let { return@withContext it.second }
+        requestMutex.withLock {
+            val cached = releasesCache
+            if (!forceRefresh && cached != null && System.currentTimeMillis() - cached.first < RELEASE_CACHE_MS) {
+                return@withContext cached.second
+            }
+            applySession()
+            val result = scraper.newRelease().getOrThrow()
+            val tracks = result.musicVideo.map(VideoItem::toLiquidTrack).distinctBy { it.videoId }.take(MAX_HOME_ITEMS)
+            val albums = result.released.map { album ->
+                YouTubeMusicAlbum(
+                    browseId = album.browseId,
+                    playlistId = album.playlistId,
+                    title = album.title,
+                    artist = album.artists.orEmpty().joinToString(", ") { it.name },
+                    artworkUrl = album.thumbnail,
+                    year = album.year,
+                )
+            }
+            albumsCache = System.currentTimeMillis() to albums
+            if (tracks.isNotEmpty()) releasesCache = System.currentTimeMillis() to tracks
+            tracks
+        }
+    }
+
+    suspend fun newReleaseAlbums(): List<YouTubeMusicAlbum> {
+        albumsCache?.let { if (System.currentTimeMillis() - it.first < RELEASE_CACHE_MS) return it.second }
+        newReleases()
+        return albumsCache?.second.orEmpty()
+    }
+
+    /** Resolves a fresh, deciphered audio URL. Never persist the expiring CDN URL as queue identity. */
+    suspend fun resolveAudio(videoId: String): YouTubeMusicStream = withContext(Dispatchers.IO) {
+        require(videoId.isNotBlank()) { "A YouTube Music video ID is required." }
+        requestMutex.withLock {
+            applySession()
+            val response = scraper.player(videoId).getOrThrow().second
+            val data = response.streamingData ?: error("YouTube did not return audio streams.")
+            val format = data.adaptiveFormats
+                .asSequence()
+                .filter { it.isAudio && !it.url.isNullOrBlank() }
+                .maxByOrNull { it.bitrate }
+                ?: error("No playable audio format was returned.")
+            YouTubeMusicStream(
+                url = requireNotNull(format.url),
+                mimeType = format.mimeType,
+                bitrate = format.bitrate,
+                expiresInSeconds = data.expiresInSeconds,
+            )
+        }
+    }
+
+    fun invalidateCaches() {
+        forYouCache = null
+        releasesCache = null
+        albumsCache = null
+    }
+
+    private fun SongItem.toLiquidTrack() = YouTubeMusicTrack(
+        videoId = id,
+        title = title,
+        artist = artists.joinToString(", ") { it.name },
+        album = album?.name.orEmpty(),
+        artworkUrl = thumbnail,
+        durationMs = duration?.toLong()?.times(1000L),
+    )
+
+    private fun VideoItem.toLiquidTrack() = YouTubeMusicTrack(
+        videoId = id,
+        title = title,
+        artist = artists.joinToString(", ") { it.name },
+        album = album?.name.orEmpty(),
+        artworkUrl = thumbnail,
+        durationMs = duration?.toLong()?.times(1000L),
+        isVideo = true,
+    )
+
+    private companion object {
+        const val COOKIE_KEY = "youtube_music_cookie"
+        const val HOME_CACHE_MS = 15L * 60L * 1000L
+        const val RELEASE_CACHE_MS = 6L * 60L * 60L * 1000L
+        const val MAX_HOME_ITEMS = 18
+    }
+}
