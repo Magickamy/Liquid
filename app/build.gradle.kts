@@ -134,15 +134,6 @@ android {
         }
     }
     
-    // Add support for different screen sizes including TV
-    sourceSets {
-        getByName("main") {
-            res {
-                srcDirs("src/main/res", "src/main/res/values-television")
-            }
-        }
-    }
-    
     // Lint configuration to handle missing default resource issue
     lint {
         // Use baseline to ignore existing lint errors
@@ -155,22 +146,6 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
-    }
-}
-
-androidComponents {
-    onVariants(selector().withBuildType("release")) { variant ->
-        val flavor = variant.productFlavors.singleOrNull()?.second
-        val outputName = when (flavor) {
-            "full" -> "app-universal-release.apk"
-            "play" -> "app-play-release.apk"
-            else -> null
-        }
-        if (outputName != null) {
-            variant.outputs.forEach { output ->
-                output.outputFileName.set(outputName)
-            }
-        }
     }
 }
 
