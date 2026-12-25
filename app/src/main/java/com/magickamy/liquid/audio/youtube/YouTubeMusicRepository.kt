@@ -4,6 +4,7 @@ import android.content.Context
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.SongItem
 import com.maxrave.kotlinytmusicscraper.models.VideoItem
+import com.maxrave.kotlinytmusicscraper.pages.RelatedPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -100,18 +101,55 @@ class YouTubeMusicRepository(context: Context) {
                 return@withContext cached.second
             }
             applySession()
-            val result = scraper.browse("FEmusic_mixed_for_you", null).getOrThrow()
-            val tracks = result.items.asSequence().flatMap { it.items.asSequence() }
-                .mapNotNull { item ->
-                    when (item) {
-                        is SongItem -> item.toLiquidTrack()
-                        is VideoItem -> item.toLiquidTrack()
-                        else -> null
-                    }
+            // This endpoint is login-gated. getMixedForYou() sets the authenticated WEB_REMIX
+            // client; browse() does not, so using browse() here silently returned an empty feed.
+            val response = scraper.getMixedForYou().getOrThrow()
+            val sections = response.contents
+                ?.singleColumnBrowseResultsRenderer
+                ?.tabs
+                ?.firstOrNull()
+                ?.tabRenderer
+                ?.content
+                ?.sectionListRenderer
+                ?.contents
+                .orEmpty()
+            val tracks = buildList {
+                sections.forEach { section ->
+                    section.gridRenderer?.items.orEmpty()
+                        .mapNotNull { it.musicTwoRowItemRenderer }
+                        .forEach { renderer ->
+                            when (val item = RelatedPage.fromMusicTwoRowItemRenderer(renderer)) {
+                                is SongItem -> add(item.toLiquidTrack())
+                                is VideoItem -> add(item.toLiquidTrack())
+                            }
+                        }
+                    section.musicCarouselShelfRenderer?.contents.orEmpty()
+                        .forEach { content ->
+                            content.musicTwoRowItemRenderer?.let(RelatedPage::fromMusicTwoRowItemRenderer)
+                                ?.let { item ->
+                                    when (item) {
+                                        is SongItem -> add(item.toLiquidTrack())
+                                        is VideoItem -> add(item.toLiquidTrack())
+                                    }
+                                }
+                            content.musicResponsiveListItemRenderer
+                                ?.let(RelatedPage::fromMusicResponsiveListItemRenderer)
+                                ?.let { add(it.toLiquidTrack()) }
+                        }
+                    section.musicShelfRenderer?.contents.orEmpty()
+                        .forEach { content ->
+                            content.musicResponsiveListItemRenderer
+                                ?.let(RelatedPage::fromMusicResponsiveListItemRenderer)
+                                ?.let { add(it.toLiquidTrack()) }
+                        }
+                    section.musicPlaylistShelfRenderer?.contents.orEmpty()
+                        .forEach { content ->
+                            content.musicResponsiveListItemRenderer
+                                ?.let(RelatedPage::fromMusicResponsiveListItemRenderer)
+                                ?.let { add(it.toLiquidTrack()) }
+                        }
                 }
-                .distinctBy { it.videoId }
-                .take(MAX_HOME_ITEMS)
-                .toList()
+            }.distinctBy { it.videoId }.take(MAX_HOME_ITEMS)
             if (tracks.isNotEmpty()) forYouCache = System.currentTimeMillis() to tracks
             tracks
         }
