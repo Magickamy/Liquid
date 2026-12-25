@@ -27,17 +27,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
+          gradle-home-cache-cleanup: false
       - name: Build app and instrumentation APKs with the same debug key
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: ./gradlew --build-cache --no-daemon :app:assembleFullDebug :app:assembleFullDebugAndroidTest
+        run: ./gradlew --build-cache --no-daemon --parallel --max-workers=2 :app:assembleFullDebug :app:assembleFullDebugAndroidTest
       - name: Build Play variant outside pull requests
         if: github.event_name != 'pull_request'
-        run: ./gradlew --build-cache --no-daemon :app:assemblePlayDebug
+        run: ./gradlew --build-cache --no-daemon --parallel --max-workers=2 :app:assemblePlayDebug
       - name: Upload app and instrumentation APKs
         uses: actions/upload-artifact@v4
         with:
@@ -60,13 +62,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
+          gradle-home-cache-cleanup: false
       - name: Run unit tests
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-        run: ./gradlew --build-cache --no-daemon :app:testFullDebugUnitTest
+        run: ./gradlew --build-cache --no-daemon --parallel --max-workers=2 :app:testFullDebugUnitTest
 
   emulator:
     name: Android emulator instrumentation and launch smoke test
