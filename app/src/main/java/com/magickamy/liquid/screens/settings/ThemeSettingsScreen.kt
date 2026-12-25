@@ -160,9 +160,8 @@ fun ThemeSettingsScreen(
             }
             item(key = "theme-style-space") { Spacer(modifier = Modifier.height(24.dp)) }
 
-            // ---------- Liquid Glass: wallpaper, blur and transparency ----------
-            if (themeSettings.style == VisualStyle.LIQUID_GLASS) {
-                item(key = "theme-wallpaper-title") {
+            // ---------- Wallpaper selection is available for every visual style ----------
+            item(key = "theme-wallpaper-title") {
                     SettingsSectionTitle(stringResource(R.string.wallpaper_title))
                 }
                 item(key = "theme-wallpaper-choose") {
@@ -262,17 +261,18 @@ fun ThemeSettingsScreen(
                         )
                     }
                 }
-                item(key = "theme-glass-transparency") {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SettingsSliderRow(
-                        label = stringResource(R.string.glass_transparency),
-                        value = themeSettings.glassTransparency,
-                        onValueChange = { update(themeSettings.copy(glassTransparency = it)) },
-                        focusKey = "theme-glass-transparency"
-                    )
+                if (themeSettings.style == VisualStyle.LIQUID_GLASS) {
+                    item(key = "theme-glass-transparency") {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        SettingsSliderRow(
+                            label = stringResource(R.string.glass_transparency),
+                            value = themeSettings.glassTransparency,
+                            onValueChange = { update(themeSettings.copy(glassTransparency = it)) },
+                            focusKey = "theme-glass-transparency"
+                        )
+                    }
                 }
                 item(key = "theme-wallpaper-space") { Spacer(modifier = Modifier.height(24.dp)) }
-            }
 
             // ---------- Primary colour ----------
             item(key = "theme-primary-title") {
