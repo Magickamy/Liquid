@@ -59,7 +59,7 @@ class GoogleAuthorizationActivity : ComponentActivity() {
                     "Google authorization was cancelled."
                 } else {
                     "Google authorization failed (" + error.statusCode + "): " +
-                        (error.statusMessage ?: error.message ?: "Unknown Google authorization error.")
+                        (error.message ?: "Unknown Google authorization error.")
                 }
                 finishWithError(message)
             } catch (error: Exception) {
