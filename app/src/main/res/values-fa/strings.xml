@@ -347,6 +347,8 @@
     <string name="selected">انتخاب‌شده</string>
     <string name="style_liquid_glass">شیشه مایع</string>
     <string name="style_liquid_glass_hint">شیشه تیره و شفاف روی تصویر پس‌زمینه با درخشش گرم</string>
+    <string name="style_simpmusic_panel">Liquid Panel</string>
+    <string name="style_simpmusic_panel_hint">پنل‌های تیره با حرکت‌های پس‌زمینهٔ ملایم و کم‌هزینه</string>
     <string name="color_orange">نارنجی</string>
     <string name="wallpaper_title">تصویر پس‌زمینه</string>
     <string name="wallpaper_choose">انتخاب تصویر پس‌زمینه</string>
