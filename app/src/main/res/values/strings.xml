@@ -438,7 +438,7 @@
     <string name="banner_source_youtube_music">YouTube Music · popular music</string>
     <string name="banner_source_youtube_music_for_you">YouTube Music · For You</string>
     <string name="banner_source_youtube_music_new_releases">YouTube Music · New Releases</string>
-    <string name="banner_source_music_signin">For You needs a YouTube Music sign-in in Audio → YouTube Music.</string>
+    <string name="banner_source_music_signin">For You needs a YouTube Music sign-in in Audio → SIMP.</string>
     <string name="banner_source_subs">YouTube · your subscriptions</string>
     <string name="banner_source_googletv">Google TV suggestions (not available)</string>
     <string name="banner_source_note">Android doesn\'t let apps read Google TV\'s or SmartTube\'s own suggestions, so YouTube banners come from your Google account through YouTube\'s official API and play in SmartTube.</string>
@@ -566,5 +566,5 @@
     <string name="orientation_auto">Auto (follow device rotation)</string>
     <string name="orientation_portrait">Portrait</string>
     <string name="orientation_landscape">Landscape</string>
-    <string name="youtube_player_settings_title">YouTube Player</string>
+    <string name="youtube_player_settings_title">SIMP Settings</string>
 </resources>
