@@ -1,0 +1,37 @@
+name: Apply SIMP full patch
+on:
+  push:
+    branches:
+      - feat/simpmusic-youtube-integration
+    paths:
+      - .github/workflows/apply-simp-full-patch.yml
+permissions:
+  contents: write
+concurrency:
+  group: apply-simp-full-patch
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/simpmusic-youtube-integration
+          fetch-depth: 0
+      - name: Apply Claude patch with three-way merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" \
+            https://api.github.com/repos/Magickamy/Liquid/contents/simp-full.patch?ref=master \
+            -o /tmp/simp-full.patch
+          git apply --check --3way /tmp/simp-full.patch
+          git apply --3way --index /tmp/simp-full.patch
+          git rm .github/workflows/apply-simp-full-patch.yml
+          git commit -m "feat(simp): apply full SimpMusic integration patch"
+          git push origin HEAD:feat/simpmusic-youtube-integration
