@@ -177,6 +177,7 @@ gradle.taskGraph.whenReady {
 }
 
 dependencies {
+    implementation(project(":simpmusic-scraper"))
 
     implementation(libs.androidx.core.ktx)
     implementation("com.google.android.gms:play-services-auth:21.6.0")
