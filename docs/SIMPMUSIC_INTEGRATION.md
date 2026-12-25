@@ -27,3 +27,10 @@ The intended integration sequence is:
 8. Validate phone, tablet, Android TV, and automotive head-unit layouts and run the complete CI build/test suite.
 
 Do not treat a UI placeholder or a successful dependency resolution as a completed YouTube Music integration. Each feature must be connected to a working data/playback path and covered by tests.
+
+
+## Android YouTube Music runtime bridge
+
+The pinned scraper is wired as an isolated Android KMP library under `integration/`. It compiles the upstream common and Android source sets from the pinned Git submodules, while Liquid owns small compatibility modules for the shared logger/configuration, radio model, time helper, Ktor engine, safe request logging and Brotli decoding. The bridge targets API 24 so it does not raise Liquid's installation floor. It deliberately does not include the full SimpMusic app, Compose Multiplatform UI, Room database or navigation stack.
+
+The scraper runtime is exposed to the app through `:simpmusic-scraper`; playback remains owned by Liquid's existing Media3 service. Authentication cookies must be stored only with `TokenStore.saveSecure`; never log cookies or authorization headers.
