@@ -206,11 +206,11 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
                                 modifier = Modifier.width(bannerHeight),
                             )
                             Box(Modifier.weight(1f)) {
-                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom, onHeroHeightChanged = { bannerHeight = it })
+                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom, onHeroHeightChanged = { bannerHeight = it }, onOpenMusic = { track -> audioPlayer.playYouTubeMusic(track); navController.navigate(AppScreens.AudioPlayer.route) })
                             }
                         }
                     } else {
-                        HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
+                        HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom, onOpenMusic = { track -> audioPlayer.playYouTubeMusic(track); navController.navigate(AppScreens.AudioPlayer.route) })
                     }
                 }
             }
