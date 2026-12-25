@@ -46,7 +46,9 @@ val resolvedVersionCode: Int = (project.findProperty("appVersionCode") as String
 
 android {
     namespace = "com.magickamy.liquid"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.magickamy.liquid"
