@@ -42,7 +42,7 @@ class TimedLyricsRepository {
         }
     }
 
-    private fun parseSyncedLyrics(lrc: String?): List<TimedLyricLine> {
+    internal fun parseSyncedLyrics(lrc: String?): List<TimedLyricLine> {
         if (lrc.isNullOrBlank()) return emptyList()
         val timestamp = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\](.*)""")
         val parsed = lrc.lineSequence().flatMap { line ->
