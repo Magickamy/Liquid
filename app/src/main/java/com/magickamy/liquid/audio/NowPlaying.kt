@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.magickamy.liquid.audio.youtube.TimedLyricLine
 
 /**
  * The part of the player state that screens outside the full player draw. It leaves out the
@@ -28,4 +29,18 @@ fun AudioPlayerUiState.nowPlaying() =
 fun AudioPlayerViewModel.collectNowPlaying(): State<NowPlaying> {
     val flow = remember(this) { state.map { it.nowPlaying() }.distinctUntilChanged() }
     return flow.collectAsState(initial = state.value.nowPlaying())
+}
+
+/** High-frequency lyrics state is kept separate from metadata-only Home recomposition. */
+data class LyricsPlaybackState(
+    val positionMs: Long,
+    val lines: List<TimedLyricLine>,
+)
+
+@Composable
+fun AudioPlayerViewModel.collectLyricsPlayback(): State<LyricsPlaybackState> {
+    val flow = remember(this) {
+        state.map { LyricsPlaybackState(it.positionMs, it.lyrics) }.distinctUntilChanged()
+    }
+    return flow.collectAsState(initial = LyricsPlaybackState(state.value.positionMs, state.value.lyrics))
 }
