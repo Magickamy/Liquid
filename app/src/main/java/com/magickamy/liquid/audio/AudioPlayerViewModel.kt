@@ -551,7 +551,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         if (mediaId.isNullOrBlank()) return
         viewModelScope.launch {
             val track = dao.audioTrack(mediaId)
-            if (track?.sourceType != "YOUTUBE_MUSIC") return@launch
+            if (track == null || track.sourceType !in setOf("YOUTUBE_MUSIC", "MUSIC")) return@launch
             val lines = timedLyrics.find(track.title, track.artist.orEmpty(), track.durationMs)
             if (lyricsRequestedFor == mediaId) {
                 _state.update { it.copy(lyrics = lines) }
