@@ -191,7 +191,7 @@ fun YouTubeMusicSection(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
                     selectedPlaylist = null
-                    loadFeed(YouTubeMusicTab.LIBRARY, force = true)
+                    loadFeed(selectedTab, force = true)
                 }) { Text("Back to library") }
                 Text(selectedPlaylist?.title.orEmpty(), style = MaterialTheme.typography.titleMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
