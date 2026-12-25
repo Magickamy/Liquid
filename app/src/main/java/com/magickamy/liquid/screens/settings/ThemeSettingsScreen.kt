@@ -145,12 +145,14 @@ fun ThemeSettingsScreen(
                         VisualStyle.GLASS -> R.string.style_glass
                         VisualStyle.NEON_GLASS -> R.string.style_neon_glass
                         VisualStyle.LIQUID_GLASS -> R.string.style_liquid_glass
+                        VisualStyle.SIMPMUSIC_PANEL -> R.string.style_simpmusic_panel
                     }),
                     description = stringResource(when (style) {
                         VisualStyle.DEFAULT -> R.string.style_default_hint
                         VisualStyle.GLASS -> R.string.style_glass_hint
                         VisualStyle.NEON_GLASS -> R.string.style_neon_glass_hint
                         VisualStyle.LIQUID_GLASS -> R.string.style_liquid_glass_hint
+                        VisualStyle.SIMPMUSIC_PANEL -> R.string.style_simpmusic_panel_hint
                     }),
                     isSelected = themeSettings.style == style,
                     onSelect = { update(themeSettings.copy(style = style)) }
