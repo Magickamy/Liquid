@@ -44,9 +44,15 @@ class TimedLyricsRepository {
 
     internal fun parseSyncedLyrics(lrc: String?): List<TimedLyricLine> {
         if (lrc.isNullOrBlank()) return emptyList()
-        val timestamp = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\](.*)""")
+        val timestamp = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]""")
         val parsed = lrc.lineSequence().flatMap { line ->
-            timestamp.findAll(line).map { match ->
+            val matches = timestamp.findAll(line).toList()
+            if (matches.isEmpty()) return@flatMap emptySequence()
+            // LRC permits several timestamps before one lyric; all timestamps share the
+            // text following the final timestamp tag.
+            val text = line.substring(matches.last().range.last + 1).trim()
+            if (text.isBlank()) return@flatMap emptySequence()
+            matches.asSequence().map { match ->
                 val minutes = match.groupValues[1].toLong()
                 val seconds = match.groupValues[2].toLong()
                 val fraction = match.groupValues[3]
@@ -56,9 +62,9 @@ class TimedLyricsRepository {
                     3 -> fraction.toLong()
                     else -> 0L
                 }
-                (minutes * 60_000L + seconds * 1_000L + millis) to match.groupValues[4].trim()
+                (minutes * 60_000L + seconds * 1_000L + millis) to text
             }
-        }.filter { it.second.isNotBlank() }.sortedBy { it.first }.toList()
+        }.sortedBy { it.first }.toList()
         return parsed.mapIndexed { index, (start, text) ->
             TimedLyricLine(start, parsed.getOrNull(index + 1)?.first ?: Long.MAX_VALUE, text)
         }
