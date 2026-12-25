@@ -53,16 +53,16 @@ fun YouTubePlayerSettingsScreen(navController: NavController) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text("YouTube Player", style = MaterialTheme.typography.headlineSmall)
+            Text("SIMP Player", style = MaterialTheme.typography.headlineSmall)
         }
 
         Column(
             Modifier.fillMaxWidth().liqueedSurface(RoundedCornerShape(20.dp), Liqueed.Control).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("YouTube Music account", style = MaterialTheme.typography.titleMedium)
+            Text("SIMP account", style = MaterialTheme.typography.titleMedium)
             Text(
-                if (signedIn) "A YouTube Music session is stored encrypted on this device."
+                if (signedIn) "A SIMP session is stored encrypted on this device."
                 else "Connect with Google inside the secure WebView to enable personal recommendations and your library.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
@@ -75,7 +75,7 @@ fun YouTubePlayerSettingsScreen(navController: NavController) {
                     }
                 }) { Text("Disconnect account") }
             } else {
-                TextButton(onClick = { showLogin = true }) { Text("Connect YouTube Music") }
+                TextButton(onClick = { showLogin = true }) { Text("Connect SIMP") }
             }
         }
 
