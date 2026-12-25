@@ -182,7 +182,7 @@ fun PodcastsScreen(
     } else {
         LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { AudioScreenHeader() }
-            item { AudioSectionTabs(onMusic = { section = AudioSection.MUSIC }, onPodcasts = { section = AudioSection.PODCAST }) }
+            item { AudioSectionTabs(onMusic = { section = AudioSection.MUSIC }, onYouTubeMusic = { section = AudioSection.YOUTUBE_MUSIC }, onPodcasts = { section = AudioSection.PODCAST }) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
