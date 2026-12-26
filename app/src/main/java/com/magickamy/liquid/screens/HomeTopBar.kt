@@ -183,7 +183,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                         Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
                     }
                     Spacer(Modifier.width(16.dp))
-                    WeatherChip()
+                    WeatherButton(navController)
                     Spacer(Modifier.width(12.dp))
                     Spacer(Modifier.weight(1f))
                     Box {
@@ -242,7 +242,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                             Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1)
                         }
                         Spacer(Modifier.width(12.dp))
-                        WeatherChip(compact = true)
+                        WeatherButton(navController, true)
                     }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -304,7 +304,7 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                         overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(10.dp))
-                WeatherChip(compact = true)
+                WeatherButton(navController, true)
             }
         }
     }
@@ -912,4 +912,19 @@ fun ProfileDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
             }
         )
     }
+}
+
+@Composable
+private fun WeatherButton(navController: NavController, compact: Boolean = false) {
+    val context = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30 * 60 * 1000L)
+            withContext(Dispatchers.IO) { WeatherRepository.refresh(context) }
+            WeatherRepository.notifyChanged()
+        }
+    }
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier.clickable { navController.navigate("weather") }
+    ) { WeatherChip(compact) }
 }

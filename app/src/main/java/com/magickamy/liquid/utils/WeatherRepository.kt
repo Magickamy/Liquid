@@ -35,7 +35,46 @@ data class CityResult(val name: String, val region: String?, val country: String
         country?.takeIf { it.isNotBlank() }).joinToString(", ")
 }
 
+data class Forecast(val city: String?, val hours: List<String>, val days: List<String>)
+
 object WeatherRepository {
+    private fun usesGps(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("gps", false)
+
+    fun useGps(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("gps", true)
+            .remove("manual_city").remove("manual_lat").remove("manual_lon")
+            .putLong("weather_at", 0L).putLong("location_at", 0L).apply()
+        changes++
+    }
+
+    /** Next 24 hours and 7 days for the current city. Blocking. */
+    fun forecast(context: Context): Forecast? = runCatching {
+        refresh(context)
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val manual = p.getString("manual_city", null)
+        val prefix = if (manual != null) "manual_" else ""
+        val json = JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=" +
+            p.getFloat(prefix + "lat", 0f) + "&longitude=" + p.getFloat(prefix + "lon", 0f) +
+            "&hourly=temperature_2m,weather_code&forecast_hours=24" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto")!!)
+        fun icon(code: Int) = WeatherInfo(0, code, true, null).emoji
+        val h = json.getJSONObject("hourly")
+        val d = json.getJSONObject("daily")
+        Forecast(manual ?: p.getString("city", null),
+            (0 until h.getJSONArray("time").length()).map {
+                h.getJSONArray("time").getString(it).takeLast(5) + "\n" +
+                    icon(h.getJSONArray("weather_code").getInt(it)) + "\n" +
+                    Math.round(h.getJSONArray("temperature_2m").getDouble(it)) + "°"
+            },
+            (0 until d.getJSONArray("time").length()).map {
+                d.getJSONArray("time").getString(it) + "   " +
+                    icon(d.getJSONArray("weather_code").getInt(it)) + "   " +
+                    Math.round(d.getJSONArray("temperature_2m_max").getDouble(it)) + "° / " +
+                    Math.round(d.getJSONArray("temperature_2m_min").getDouble(it)) + "°"
+            })
+    }.getOrNull()
+
     /** Bumped when the location setting changes so the weather card reloads. */
     var changes by mutableIntStateOf(0)
         private set
@@ -70,8 +109,9 @@ object WeatherRepository {
             lat = p.getFloat("manual_lat", Float.NaN)
             lon = p.getFloat("manual_lon", Float.NaN)
             city = manual
-        } else if (lat.isNaN() || lon.isNaN() || now - p.getLong("location_at", 0L) > LOCATION_TTL_MS) {
-            val found = locate()
+        } else if (lat.isNaN() || lon.isNaN() || now - p.getLong("location_at", 0L) >
+                (if (usesGps(context)) 2 * 60 * 60 * 1000L else LOCATION_TTL_MS)) {
+            val found = (if (usesGps(context)) DeviceLocation.find(context) else null) ?: locate()
             if (found != null) {
                 lat = found.first; lon = found.second; city = found.third
                 p.edit().putFloat("lat", lat).putFloat("lon", lon).putString("city", city)
