@@ -71,10 +71,10 @@ fun AppNavigation(
     NavHost(
         navController = navController,
         startDestination = AppScreens.Splash.route,
-        enterTransition = { fadeIn(tween(140)) },
-        exitTransition = { fadeOut(tween(90)) },
-        popEnterTransition = { fadeIn(tween(140)) },
-        popExitTransition = { fadeOut(tween(90)) }
+        enterTransition = { fadeIn(tween(220)) + androidx.compose.animation.slideInHorizontally(tween(220)) { it / 16 } },
+        exitTransition = { fadeOut(tween(120)) },
+        popEnterTransition = { fadeIn(tween(220)) + androidx.compose.animation.slideInHorizontally(tween(220)) { -it / 16 } },
+        popExitTransition = { fadeOut(tween(120)) }
     ) {
         composable(AppScreens.Splash.route) { entry -> TvDestination(entry) {
             SplashScreen(onTimeout = {
@@ -84,6 +84,9 @@ fun AppNavigation(
                     launchSingleTop = true
                 }
             }, backgroundColor = MaterialTheme.colorScheme.background)
+        } }
+        composable("weather") { entry -> TvDestination(entry) {
+            com.magickamy.liquid.screens.WeatherScreen()
         } }
         composable(AppScreens.Home.route) { entry -> TvDestination(entry) {
             if (BuildConfig.IS_PLAY) PlayHomeScreen(navController) else HomeScreen(navController = navController, bannerViewModel = requireNotNull(bannerViewModel))
