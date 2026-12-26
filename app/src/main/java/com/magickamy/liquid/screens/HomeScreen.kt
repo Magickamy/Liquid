@@ -194,7 +194,17 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
             item(key = "home-top") { HomeTopBar(navController) { showLibrary = true } }
             item(key = "home-hero") {
                 Box(Modifier.padding(horizontal = if (isTv) 0.dp else 24.dp)) {
-                    if ((isTv || landscape) && (if (isTv) audioState.isPlaying else audioState.currentMediaId != null) && !audioState.artworkUri.isNullOrBlank()) {
+                    val now = rememberNowPlaying()
+                    if ((isTv || landscape) && now != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 24.dp else 16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            NowPlayingCard(now, { navController.navigate(AppScreens.AudioPlayer.route) },
+                                Modifier.width(bannerHeight))
+                            Box(Modifier.weight(1f)) {
+                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom, onHeroHeightChanged = { bannerHeight = it })
+                            }
+                        }
+                    } else if ((isTv || landscape) && (if (isTv) audioState.isPlaying else audioState.currentMediaId != null) && !audioState.artworkUri.isNullOrBlank()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 24.dp else 16.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             AudioArtworkGlowPanel(
@@ -217,6 +227,7 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
             if (bannerViewModel.forYou.isNotEmpty()) item(key = "home-for-you") {
                 ForYouRow(navController, bannerViewModel.forYou)
             }
+            item(key = "home-media-access") { MediaAccessButton() }
             // SmartTube / YouTube rows, as one movable group.
             val youtubeBlock: LazyListScope.() -> Unit = {
             if (smartTubeRows.isNotEmpty()) {
