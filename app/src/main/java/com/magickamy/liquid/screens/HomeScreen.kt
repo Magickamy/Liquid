@@ -214,6 +214,9 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
                     }
                 }
             }
+            if (bannerViewModel.forYou.isNotEmpty()) item(key = "home-for-you") {
+                ForYouRow(navController, bannerViewModel.forYou)
+            }
             // SmartTube / YouTube rows, as one movable group.
             val youtubeBlock: LazyListScope.() -> Unit = {
             if (smartTubeRows.isNotEmpty()) {

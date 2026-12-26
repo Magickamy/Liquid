@@ -19,6 +19,8 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
     /** What the hero slider shows: the latest releases, or YouTube suggestions (see Settings). */
     var heroSlides by mutableStateOf<List<HomeSlide>>(emptyList())
         private set
+    var forYou by mutableStateOf<List<HomeSlide>>(emptyList())
+        private set
     var isLoading by mutableStateOf(true)
         private set
     var hasError by mutableStateOf(false)
@@ -28,6 +30,10 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
 
     fun load() {
         if (isLoading && slides.isNotEmpty()) return
+        viewModelScope.launch {
+            forYou = com.magickamy.liquid.data.repository.Recommendations(getApplication()).today()
+            refreshHero()
+        }
         viewModelScope.launch {
             isLoading = true
             hasError = false
@@ -49,8 +55,14 @@ class HomeBannerViewModel(application: Application) : AndroidViewModel(applicati
     fun refreshHero() {
         val app = getApplication<Application>()
         viewModelScope.launch {
+            if (com.magickamy.liquid.utils.HomeSettings.bannerSource(app) ==
+                com.magickamy.liquid.utils.HomeSettings.BannerSource.FOR_YOU) {
+                heroSlides = forYou.take(8).ifEmpty { slides }
+                return@launch
+            }
             val fromYouTube = when (com.magickamy.liquid.utils.HomeSettings.bannerSource(app)) {
-                com.magickamy.liquid.utils.HomeSettings.BannerSource.LATEST -> emptyList()
+                com.magickamy.liquid.utils.HomeSettings.BannerSource.LATEST,
+                com.magickamy.liquid.utils.HomeSettings.BannerSource.FOR_YOU -> emptyList()
                 com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_SUGGESTED ->
                     com.magickamy.liquid.utils.YouTubeFeed.trending(app)
                 com.magickamy.liquid.utils.HomeSettings.BannerSource.YOUTUBE_MUSIC ->

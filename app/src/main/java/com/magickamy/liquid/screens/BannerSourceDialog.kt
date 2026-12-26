@@ -72,6 +72,7 @@ fun BannerSourceDialog(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.settings_banner_source_title), color = Color.White,
                     fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 Option(HomeSettings.BannerSource.LATEST, R.string.banner_source_latest, false)
+                Option(HomeSettings.BannerSource.FOR_YOU, R.string.home_for_you, false)
                 Option(HomeSettings.BannerSource.YOUTUBE_SUGGESTED, R.string.banner_source_youtube, true)
                 Option(HomeSettings.BannerSource.YOUTUBE_MUSIC, R.string.banner_source_youtube_music, true)
                 Option(HomeSettings.BannerSource.YOUTUBE_SUBSCRIPTIONS, R.string.banner_source_subs, true)

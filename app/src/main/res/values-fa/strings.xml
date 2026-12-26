@@ -561,4 +561,5 @@
     <string name="orientation_auto">خودکار (مطابق چرخش دستگاه)</string>
     <string name="orientation_portrait">عمودی</string>
     <string name="orientation_landscape">افقی</string>
+    <string name="home_for_you">پیشنهاد برای شما</string>
 </resources>
