@@ -1,5 +1,15 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.magickamy.liquid.screens
 
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -107,21 +117,18 @@ internal fun NowPlayingCard(now: NowPlaying, onOpenOwnPlayer: () -> Unit, modifi
             }
         }) {
         now.art?.let { art ->
-            // Scaling a tiny copy up blurs on every Android version.
-            val soft = remember(now.title) { Bitmap.createScaledBitmap(art, 24, 24, true).asImageBitmap() }
+            val soft = remember(now.title, art.generationId) { gaussian(art).asImageBitmap() }
             Image(soft, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.High)
         }
         Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${now.title}\n${now.artist}", color = Color.White, fontSize = 13.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-            Crossfade(index, label = "lyric") { i ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    for (n in i..i + 1) Text(lines.getOrNull(n)?.second.orEmpty(),
-                        color = Color.White.copy(alpha = if (n == i) 1f else 0.5f),
-                        fontSize = if (n == i) 18.sp else 14.sp, maxLines = 2, textAlign = TextAlign.Center)
-                }
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(now.title, Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
+                color = Color.White, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.Center)
+            Text(now.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Crossfade(index, Modifier.weight(1f).fillMaxWidth(), label = "lyric") { i ->
+                FittedLyric(lines.getOrNull(i)?.second.orEmpty(), lines.getOrNull(i + 1)?.second.orEmpty())
             }
             Text(if (now.playing) "❚❚" else "▶", color = Color.White, fontSize = 20.sp,
                 modifier = Modifier.clickable {
@@ -146,4 +153,62 @@ internal fun MediaAccessButton() {
                     android.widget.Toast.LENGTH_LONG).show()
             }
         }.padding(8.dp))
+}
+
+/** The largest size at which the current and next line fit the card without being cut. */
+@Composable
+private fun FittedLyric(current: String, next: String) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val measurer = rememberTextMeasurer()
+        val (text, style) = remember(current, next, constraints) {
+            var size = 30
+            while (true) {
+                val text = buildAnnotatedString {
+                    append(current)
+                    if (next.isNotEmpty()) withStyle(SpanStyle(Color.White.copy(alpha = 0.5f),
+                        fontSize = (size * 0.7f).sp)) { append("\n" + next) }
+                }
+                val style = TextStyle(Color.White, fontSize = size.sp,
+                    lineHeight = (size * 1.3f).sp, textAlign = TextAlign.Center)
+                val height = measurer.measure(text, style,
+                    constraints = Constraints(maxWidth = constraints.maxWidth)).size.height
+                if (height <= constraints.maxHeight || size <= 8) return@remember text to style
+                size--
+            }
+            @Suppress("UNREACHABLE_CODE") error("unreachable")
+        }
+        Text(text, style = style)
+    }
+}
+
+/** A real Gaussian blur on a small copy, so it also works below Android 12. */
+private fun gaussian(source: Bitmap): Bitmap {
+    val n = 96
+    val radius = 12
+    val small = Bitmap.createScaledBitmap(source, n, n, true)
+        .copy(Bitmap.Config.ARGB_8888, false)
+    var pixels = IntArray(n * n).also { small.getPixels(it, 0, n, 0, 0, n, n) }
+    val kernel = FloatArray(radius * 2 + 1) {
+        val x = (it - radius).toFloat()
+        kotlin.math.exp(-x * x / (2f * 6f * 6f))
+    }
+    val total = kernel.sum()
+    for (horizontal in listOf(true, false)) {
+        val input = pixels
+        pixels = IntArray(n * n) { i ->
+            var r = 0f
+            var g = 0f
+            var b = 0f
+            for (k in kernel.indices) {
+                val x = if (horizontal) (i % n + k - radius).coerceIn(0, n - 1) else i % n
+                val y = if (horizontal) i / n else (i / n + k - radius).coerceIn(0, n - 1)
+                val c = input[y * n + x]
+                r += (c shr 16 and 255) * kernel[k]
+                g += (c shr 8 and 255) * kernel[k]
+                b += (c and 255) * kernel[k]
+            }
+            android.graphics.Color.rgb((r / total).toInt(), (g / total).toInt(), (b / total).toInt())
+        }
+    }
+    return Bitmap.createBitmap(pixels, n, n, Bitmap.Config.ARGB_8888)
 }
