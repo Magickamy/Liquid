@@ -349,6 +349,7 @@ fun SettingsScreen(
                 icon = Icons.Default.Cloud,
                 title = stringResource(R.string.settings_banner_source_title),
                 summary = stringResource(when (HomeSettings.bannerSource(context)) {
+                    HomeSettings.BannerSource.FOR_YOU -> R.string.home_for_you
                     HomeSettings.BannerSource.LATEST -> R.string.banner_source_latest
                     HomeSettings.BannerSource.YOUTUBE_SUGGESTED -> R.string.banner_source_youtube
                     HomeSettings.BannerSource.YOUTUBE_MUSIC -> R.string.banner_source_youtube_music
