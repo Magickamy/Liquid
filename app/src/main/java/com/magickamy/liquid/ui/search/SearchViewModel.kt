@@ -75,7 +75,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                 isLoading = true
                 errorMessage = null
                 
-                val result = repository.search(query)
+                val result = repository.smartSearch(query)
                 
                 // The repository removes promotional movies; series stay untouched.
                 searchResults = result.posters

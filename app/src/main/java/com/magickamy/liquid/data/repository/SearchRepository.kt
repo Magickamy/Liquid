@@ -38,6 +38,25 @@ class SearchRepository(context: Context) : BaseRepository(context) {
         }
     }
     
+    /** Exact results first, then close matches when the exact search finds little. */
+    suspend fun smartSearch(query: String): SearchResult {
+        val exact = search(query).posters
+        if (exact.size >= 3) return SearchResult(posters = exact)
+        val close = mutableListOf<Poster>()
+        for (variant in FuzzySearch.variants(query)) {
+            try {
+                close += search(variant).posters
+            } catch (e: IOException) {
+                continue // A failed retry must not hide the results already found.
+            }
+        }
+        val ranked = close.map { it to FuzzySearch.score(query, it.title) }
+            .filter { it.second >= 0.6 }
+            .sortedByDescending { it.second }
+            .map { it.first }
+        return SearchResult(posters = (exact + ranked).distinctBy { it.type to it.id })
+    }
+
     private fun parseSearchResult(jsonData: String): SearchResult {
         val jsonObject = JSONObject(jsonData)
         val postersArray = jsonObject.getJSONArray("posters")
