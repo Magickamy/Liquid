@@ -13,6 +13,10 @@ Not built yet: passkeys, TV/device-code pairing, rate limiting.
 
 Dev: `npm install && npm test` (the merge test reads the shared vectors in `app/src/test/resources/sync-merge-vectors.json`, the same file the Kotlin tests use). `npm run build` bundles to `dist/worker.js`.
 
+## Settings and history retention
+
+Settings are never stored: `prefs` operations from older builds are acknowledged and discarded. Watching and listening history is capped at 10 entries per field on every sync. `migrations/0003_drop_settings_and_old_history.sql` applies the same cleanup once to all existing rows (destructive: export a backup first).
+
 ## Safe D1 migration and worker deployment
 
 The current worker requires migration `0002_sync_request_nonce.sql`, which only adds a nullable `sync_nonce` column to `devices`. It preserves existing rows and does not change user data. Do not deploy the updated worker before applying it.
