@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import org.json.JSONObject
-import com.magickamy.liquid.core.sync.SyncRecorder
 
 class ThemeManager(private val context: Context) {
     companion object {
@@ -37,7 +36,6 @@ class ThemeManager(private val context: Context) {
     }
 
     fun recordThemeSettings(settings: ThemeSettings) {
-        SyncRecorder.preference(context, "theme", syncPayload(settings))
     }
 
     internal fun currentSyncPayload(): String = syncPayload(loadThemeSettings())

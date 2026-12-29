@@ -167,6 +167,12 @@ class PodcastRepository(
         }
     }
 
+    /** A refresh can give a subscription its publisher key. */
+    suspend fun moveSubscription(oldKey: String, newKey: String) {
+        val since = dao.allSubscriptions().firstOrNull { it.feedKey == oldKey }?.subscribedAtMs
+        dao.moveSubscription(oldKey, PodcastSubscriptionEntity(newKey, since ?: System.currentTimeMillis()))
+    }
+
     suspend fun unsubscribe(feedKey: String) = dao.removeSubscription(feedKey)
 
     private fun validateFeedUrl(value: String): HttpUrl {

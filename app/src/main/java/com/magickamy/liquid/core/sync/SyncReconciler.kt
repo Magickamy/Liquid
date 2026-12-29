@@ -6,16 +6,14 @@ import com.magickamy.liquid.data.model.FavoriteItem
 import com.magickamy.liquid.data.model.PlaybackRecord
 import com.magickamy.liquid.data.model.WatchedEpisode
 import com.magickamy.liquid.utils.StorageUtils
-import com.magickamy.liquid.utils.HomeSettings
-import com.magickamy.liquid.utils.WeatherRepository
 import com.magickamy.liquid.utils.ProfileStore
-import com.magickamy.liquid.ui.theme.ThemeManager
 import org.json.JSONObject
 
 /** Rebuilds the outbox from account-scoped durable local state before every network upload. */
 internal object SyncReconciler {
     suspend fun reconcile(context: Context, accountId: String, dao: SyncDao) {
         val app = context.applicationContext
+        trimHistoryEntities(dao, accountId)
         val favorites = StorageUtils.favoritesForSync(app, accountId).associate { item ->
             "${item.type}:${item.id}" to favoritePayload(item)
         }
@@ -40,14 +38,28 @@ internal object SyncReconciler {
             .associate { item -> playbackId(item) to playbackPayload(item) }
         reconcileKind(app, dao, accountId, "video", "progress", progress)
 
-        val preferences = StorageUtils.preferencesForSync(app, accountId) +
-            mapOf(
-                "theme" to ThemeManager(app).currentSyncPayload(),
-                "home" to HomeSettings.syncPayload(app),
-                "weather" to WeatherRepository.syncPayload(app),
-            )
-        reconcileKind(app, dao, accountId, "prefs", "setting", preferences)
+        PodcastSync.reconcile(app, accountId, dao)
         reconcileKind(app, dao, accountId, "account", "profile", ProfileStore.profileForSync(app))
+    }
+
+    /** Forget (rather than delete) synced rows that fell out of the history limit. */
+    private suspend fun trimHistoryEntities(dao: SyncDao, accountId: String) {
+        for ((module, kind) in listOf("video" to "progress", "video" to "watched",
+            "podcast" to "episode_state", "podcast" to "listen_event")) {
+            dao.entities(accountId, module, kind)
+                .map { row -> row to row.payload?.let { runCatching { JSONObject(it) }.getOrNull() } }
+                .groupBy { (row, data) ->
+                    row.deleted to (data?.optString("type").orEmpty() + data?.optString("content_type").orEmpty())
+                }
+                .values.forEach { group ->
+                    group.sortedWith(compareByDescending<Pair<SyncEntityRow, JSONObject?>> { (_, data) ->
+                        maxOf(data?.optLong("updated_at") ?: 0L, data?.optLong("watched_at") ?: 0L,
+                            data?.optLong("created_at") ?: 0L)
+                    }.thenByDescending { it.first.hlc })
+                        .drop(HISTORY_LIMIT)
+                        .forEach { (row, _) -> dao.deleteEntity(accountId, module, kind, row.entityId) }
+                }
+        }
     }
 
     private suspend fun reconcileKind(

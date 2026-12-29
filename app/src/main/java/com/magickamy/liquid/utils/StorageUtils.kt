@@ -18,6 +18,8 @@ import com.magickamy.liquid.data.model.FontSettings
 import com.magickamy.liquid.data.model.FontType
 import com.magickamy.liquid.data.model.WatchedEpisode
 import com.magickamy.liquid.core.sync.SyncRecorder
+import com.magickamy.liquid.core.sync.recentPlayback
+import com.magickamy.liquid.core.sync.recentWatched
 import org.json.JSONObject
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -89,48 +91,6 @@ object StorageUtils {
             ?.let { Json.decodeFromString<List<WatchedEpisode>>(it) } ?: emptyList()
     }
 
-    internal fun preferencesForSync(context: Context, accountId: String): Map<String, String> = buildMap {
-        readSyncFile(context, "subtitle_settings.json", accountId)?.let {
-            savedJson.decodeFromString<SubtitleSettings>(it)
-            put("subtitle", it)
-        }
-        readSyncFile(context, "video_player_settings.json", accountId)?.let {
-            savedJson.decodeFromString<VideoPlayerSettings>(it)
-            put("video_player", it)
-        }
-        readSyncFile(context, "font_settings.json", accountId)?.let {
-            savedJson.decodeFromString<FontSettings>(it)
-            put("font", it)
-        }
-    }
-
-    @Synchronized
-    internal fun applySyncedPreference(
-        context: Context,
-        accountId: String,
-        entityId: String,
-        payload: String?,
-        deleted: Boolean,
-    ) {
-        val name = when (entityId) {
-            "subtitle" -> "subtitle_settings.json"
-            "video_player" -> "video_player_settings.json"
-            "font" -> "font_settings.json"
-            else -> error("Unsupported synchronized preference")
-        }
-        if (deleted) {
-            deleteSyncFile(context, name, accountId)
-            return
-        }
-        val value = payload ?: error("Synchronized preference has no payload")
-        when (entityId) {
-            "subtitle" -> savedJson.decodeFromString<SubtitleSettings>(value)
-            "video_player" -> savedJson.decodeFromString<VideoPlayerSettings>(value)
-            "font" -> savedJson.decodeFromString<FontSettings>(value)
-        }
-        writeSyncFile(context, name, accountId, value)
-    }
-    
     // Favorites functions - using a single JSON file for all favorites
     @Synchronized
     fun saveFavorite(context: Context, favorite: FavoriteItem) {
@@ -299,7 +259,7 @@ object StorageUtils {
             it.seriesId == item.seriesId && it.seasonId == item.seasonId && it.episodeId == item.episodeId
         }
         if (!deleted && data?.optBoolean("watched") == true) episodes.add(item)
-        writeSyncFile(context, "watched_episodes.json", accountId, Json.encodeToString(episodes))
+        writeWatched(context, episodes, accountId)
     }
 
     @Synchronized
@@ -689,7 +649,6 @@ object StorageUtils {
             val jsonString = Json.encodeToString(settings)
             val accountId = com.magickamy.liquid.core.account.PlatformAccount.storedAccountId(context)
             writeSyncFile(context, "subtitle_settings.json", accountId, jsonString)
-            SyncRecorder.preference(context, "subtitle", jsonString, accountId)
             Log.d(TAG, "Subtitle settings saved to file")
         } catch (e: Exception) {
             Log.e(TAG, "Error saving subtitle settings to file", e)
@@ -718,7 +677,6 @@ object StorageUtils {
             val jsonString = Json.encodeToString(settings)
             val accountId = com.magickamy.liquid.core.account.PlatformAccount.storedAccountId(context)
             writeSyncFile(context, "video_player_settings.json", accountId, jsonString)
-            SyncRecorder.preference(context, "video_player", jsonString, accountId)
             Log.d(TAG, "Video player settings saved to file")
         } catch (e: Exception) {
             Log.e(TAG, "Error saving video player settings to file", e)
@@ -747,7 +705,6 @@ object StorageUtils {
             val jsonString = Json.encodeToString(settings)
             val accountId = com.magickamy.liquid.core.account.PlatformAccount.storedAccountId(context)
             writeSyncFile(context, "font_settings.json", accountId, jsonString)
-            SyncRecorder.preference(context, "font", jsonString, accountId)
             Log.d(TAG, "Font settings saved to file")
         } catch (e: Exception) {
             Log.e(TAG, "Error saving font settings to file", e)
@@ -976,7 +933,34 @@ object StorageUtils {
     }
 
     private fun writePlaybackHistory(context: Context, records: List<PlaybackRecord>, accountId: String?) {
-        writeSyncFile(context, PLAYBACK_HISTORY_FILE, accountId, Json.encodeToString(records))
+        writeSyncFile(context, PLAYBACK_HISTORY_FILE, accountId, Json.encodeToString(records.recentPlayback()))
+    }
+
+    private fun writeWatched(context: Context, episodes: List<WatchedEpisode>, accountId: String?) {
+        writeSyncFile(context, "watched_episodes.json", accountId,
+            Json.encodeToString(episodes.recentWatched()))
+    }
+
+    /** Drops history saved before the limit existed, for guest storage and every account on this device. */
+    @Synchronized
+    fun trimStoredHistory(context: Context) {
+        val scopes = listOf(context.filesDir) +
+            File(context.filesDir, "platform_accounts").listFiles().orEmpty()
+        scopes.forEach { directory ->
+            trimFile<PlaybackRecord>(File(directory, PLAYBACK_HISTORY_FILE)) { it.recentPlayback() }
+            trimFile<WatchedEpisode>(File(directory, "watched_episodes.json")) { it.recentWatched() }
+        }
+    }
+
+    private inline fun <reified T> trimFile(file: File, trim: (List<T>) -> List<T>) {
+        try {
+            if (!file.exists()) return
+            val items = savedJson.decodeFromString<List<T>>(file.readText())
+            val kept = trim(items)
+            if (kept.size < items.size) file.writeText(savedJson.encodeToString(kept))
+        } catch (e: Exception) {
+            Log.e(TAG, "Unable to trim old history", e)
+        }
     }
 
     // Watched episodes functions
@@ -997,8 +981,7 @@ object StorageUtils {
             watchedEpisodes.add(watchedEpisode)
             
             // Save all watched episodes to a single file
-            val jsonString = Json.encodeToString(watchedEpisodes)
-            writeSyncFile(context, "watched_episodes.json", accountId, jsonString)
+            writeWatched(context, watchedEpisodes, accountId)
             SyncRecorder.watchedEpisode(context, watchedEpisode, true, accountId)
             Log.d(TAG, "Watched episode saved: Series ${watchedEpisode.seriesId}, Season ${watchedEpisode.seasonId}, Episode ${watchedEpisode.episodeId}")
         } catch (e: Exception) {
@@ -1023,8 +1006,7 @@ object StorageUtils {
             }
             
             // Save updated watched episodes list
-            val jsonString = Json.encodeToString(watchedEpisodes)
-            writeSyncFile(context, "watched_episodes.json", accountId, jsonString)
+            writeWatched(context, watchedEpisodes, accountId)
             SyncRecorder.watchedEpisode(context, existing ?: WatchedEpisode(seriesId, seasonId, episodeId, 0L), false, accountId)
             Log.d(TAG, "Watched episode removed: Series $seriesId, Season $seasonId, Episode $episodeId")
         } catch (e: Exception) {

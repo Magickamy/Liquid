@@ -88,7 +88,8 @@ fun HomeBanner(
     viewModel: HomeBannerViewModel = viewModel(),
     /** Space the slider may use (phones); the slider keeps the artwork's 16:9 shape within it. */
     maxHeight: androidx.compose.ui.unit.Dp? = null,
-    onHeroHeightChanged: ((Dp) -> Unit)? = null
+    /** Home player card: a square as tall as the slide, placed before the slider in the same row. */
+    card: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val isTv = remember(context) { DeviceUtils.isTv(context) }
@@ -97,7 +98,7 @@ fun HomeBanner(
     LaunchedEffect(HomeSettings.changes) { viewModel.refreshHero() }
     if (isTv || liquid) {
         // Same hero as the TV. On a phone it is also swipeable and opens the title when tapped.
-        TvHomeBanner(viewModel, touch = !isTv, maxHeight = maxHeight, onHeroHeightChanged = onHeroHeightChanged, onOpen = { slide ->
+        TvHomeBanner(viewModel, touch = !isTv, maxHeight = maxHeight, card = card, onOpen = { slide ->
             when (slide) {
                 is HomeSlide.MovieSlide -> {
                     StorageUtils.saveMovieToFile(context, slide.movie)
@@ -113,8 +114,17 @@ fun HomeBanner(
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val bannerPadding = if (isTv) maxOf(maxWidth * 0.14f, (maxWidth - 850.dp) / 2) else 16.dp
-        val bannerHeight = if (isTv) (maxWidth - bannerPadding * 2) * (7f / 16f) else 296.dp
+        fun paddingFor(width: Dp) = if (isTv) maxOf(width * 0.14f, (width - 850.dp) / 2) else 16.dp
+        fun heightFor(width: Dp) = when {
+            isTv -> (width - paddingFor(width) * 2) * (7f / 16f)
+            card != null -> ((width - 32.dp) * (9f / 16f)).coerceIn(96.dp, 296.dp)
+            else -> 296.dp
+        }
+        val gap = 16.dp
+        val bannerHeight = if (card == null) heightFor(maxWidth) else squareSide(maxWidth, gap, ::heightFor)
+        val sliderWidth = if (card == null) maxWidth else maxWidth - bannerHeight - gap
+        val bannerPadding = paddingFor(sliderWidth)
+        HeroRow(card, bannerHeight, top = 0.dp, gap = gap) {
         val slides = viewModel.heroSlides
         when {
             viewModel.isLoading && slides.isEmpty() -> BannerShimmer(bannerHeight, bannerPadding)
@@ -257,6 +267,28 @@ fun HomeBanner(
                 }
             }
         }
+        }
+    }
+}
+
+/** Side of the square card when it is as tall as the slider that gets the rest of the row. */
+private fun squareSide(width: Dp, gap: Dp, heightFor: (Dp) -> Dp): Dp {
+    var side = heightFor(width)
+    // Slider height depends on its width, which depends on the card: settle on the matching pair.
+    repeat(24) { side = heightFor(width - side - gap) }
+    return side
+}
+
+/** The player card (when there is one) and the slider, top-aligned with the slide. */
+@Composable
+private fun HeroRow(card: (@Composable () -> Unit)?, side: Dp, top: Dp, gap: Dp, slider: @Composable () -> Unit) {
+    if (card == null) {
+        slider()
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Top) {
+        Box(Modifier.padding(top = top).size(side)) { card() }
+        Box(Modifier.weight(1f)) { slider() }
     }
 }
 
@@ -266,7 +298,7 @@ private fun TvHomeBanner(
     viewModel: HomeBannerViewModel,
     touch: Boolean = false,
     maxHeight: androidx.compose.ui.unit.Dp? = null,
-    onHeroHeightChanged: ((Dp) -> Unit)? = null,
+    card: (@Composable () -> Unit)? = null,
     onOpen: (HomeSlide) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -275,18 +307,24 @@ private fun TvHomeBanner(
     val adaptive = LocalAdaptiveBackdrop.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Liquid Glass: one wide hero panel instead of a letter-boxed carousel.
-        val padding = if (liquid) 0.dp else maxOf(maxWidth * 0.14f, (maxWidth - 850.dp) / 2)
-        val compact = maxWidth < 600.dp
+        fun paddingFor(width: Dp) = if (liquid) 0.dp else maxOf(width * 0.14f, (width - 850.dp) / 2)
         // Phones: a 16:9 panel (the artwork's own ratio), shortened only if the screen is too low.
         val headroom = if (liquid) (if (touch) 20.dp else 48.dp) else 0.dp
-        val height = if (liquid && touch) {
-            val ratioHeight = maxWidth * (9f / 16f)
-            (if (maxHeight != null) minOf(ratioHeight, maxHeight - headroom - 28.dp) else ratioHeight).coerceAtLeast(140.dp)
-        } else if (liquid) (maxWidth * 0.34f).coerceAtLeast(220.dp)
-        else (maxWidth - padding * 2) * (7f / 16f)
-        LaunchedEffect(height) { onHeroHeightChanged?.invoke(height) }
+        fun heightFor(width: Dp): Dp = if (liquid && touch) {
+            val ratioHeight = width * (9f / 16f)
+            (if (maxHeight != null) minOf(ratioHeight, maxHeight - headroom - 28.dp) else ratioHeight)
+                // Beside the card a narrow phone needs a lower floor, or the slider gets too thin.
+                .coerceAtLeast(if (card != null) 96.dp else 140.dp)
+        } else if (liquid) (width * 0.34f).coerceAtLeast(220.dp)
+        else (width - paddingFor(width) * 2) * (7f / 16f)
+        val gap = if (touch) 12.dp else 24.dp
+        val height = if (card == null) heightFor(maxWidth) else squareSide(maxWidth, gap, ::heightFor)
+        val sliderWidth = if (card == null) maxWidth else maxWidth - height - gap
+        val padding = paddingFor(sliderWidth)
+        val compact = sliderWidth < 600.dp
         val denseHero = compact || height < 260.dp
-        val edgeFadeWidth = maxWidth * 0.12f
+        val edgeFadeWidth = sliderWidth * 0.12f
+        HeroRow(card, height, top = headroom, gap = gap) {
         when {
             viewModel.isLoading && slides.isEmpty() -> BannerShimmer(height, padding)
             viewModel.hasError && slides.isEmpty() -> Text(stringResource(R.string.home_banner_error),
@@ -374,6 +412,7 @@ private fun TvHomeBanner(
                     }
                 }
             }
+        }
         }
     }
 }

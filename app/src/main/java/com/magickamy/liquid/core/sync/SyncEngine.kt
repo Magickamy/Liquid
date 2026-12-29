@@ -15,10 +15,7 @@ import androidx.work.workDataOf
 import com.magickamy.liquid.core.account.DeviceIdentity
 import com.magickamy.liquid.core.account.PlatformAccount
 import com.magickamy.liquid.utils.StorageUtils
-import com.magickamy.liquid.utils.HomeSettings
-import com.magickamy.liquid.utils.WeatherRepository
 import com.magickamy.liquid.utils.ProfileStore
-import com.magickamy.liquid.ui.theme.ThemeManager
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -52,7 +49,10 @@ object SyncEngine {
         val app = context.applicationContext
         val accountId = PlatformAccount.accountId(app) ?: return@withLock
         val dao = SyncDatabase.get(app).dao()
-        prepareAccountSettingsScope(app, accountId)
+        prepareAccountScope(app, accountId, dao)
+        StorageUtils.trimStoredHistory(app)
+        PodcastSync.trimLocal(app)
+        dao.deletePreferenceEntities(accountId)
 
         val initialCursor = dao.state(accountId, KEY_CURSOR)?.toLongOrNull() ?: 0L
         val download = PlatformAccount.syncRequest(app, accountId, JSONObject()
@@ -76,9 +76,11 @@ object SyncEngine {
                         .put("kind", op.kind)
                         .put("entity_id", op.entityId)
                         .put("hlc", op.hlc)
-                        .put("deleted", op.deleted)
+                        // Settings queued by an older build still use up their sequence number,
+                        // but their contents never leave the device.
+                        .put("deleted", op.deleted || op.module == "prefs")
                         .put("payload_version", op.payloadVersion)
-                        .put("payload", op.payload ?: JSONObject.NULL))
+                        .put("payload", op.payload?.takeIf { op.module != "prefs" } ?: JSONObject.NULL))
                 }
             }
             var response = PlatformAccount.syncRequest(app, accountId, JSONObject()
@@ -104,8 +106,10 @@ object SyncEngine {
                         rebased.forEach { op ->
                             put(JSONObject()
                                 .put("op_seq", op.opSeq).put("module", op.module).put("kind", op.kind)
-                                .put("entity_id", op.entityId).put("hlc", op.hlc).put("deleted", op.deleted)
-                                .put("payload_version", op.payloadVersion).put("payload", op.payload ?: JSONObject.NULL))
+                                .put("entity_id", op.entityId).put("hlc", op.hlc)
+                                .put("deleted", op.deleted || op.module == "prefs")
+                                .put("payload_version", op.payloadVersion)
+                                .put("payload", op.payload?.takeIf { op.module != "prefs" } ?: JSONObject.NULL))
                         }
                     }
                     response = PlatformAccount.syncRequest(app, accountId, JSONObject()
@@ -134,14 +138,15 @@ object SyncEngine {
         if (dao.pendingCount(accountId) > 0) SyncScheduler.enqueue(app)
     }
 
-    private fun prepareAccountSettingsScope(context: Context, accountId: String) {
+    /** Podcast tables are shared by the device, so another account's library must not carry over. */
+    private suspend fun prepareAccountScope(context: Context, accountId: String, dao: SyncDao) {
         val prefs = context.getSharedPreferences("platform_sync_settings_scope", Context.MODE_PRIVATE)
         val previous = prefs.getString("account_id", null)
         if (previous != null && previous != accountId) {
-            ThemeManager(context).resetSyncedSettings()
-            HomeSettings.resetSyncedSettings(context)
-            WeatherRepository.resetSyncedSettings(context)
             ProfileStore.resetSyncedSettings(context)
+            PodcastSync.clearUserData(context)
+            // Download this account's library again from the start.
+            dao.putState(SyncStateRow(accountId, KEY_CURSOR, "0"))
         }
         if (previous != accountId) prefs.edit().putString("account_id", accountId).commit()
     }
@@ -187,6 +192,7 @@ object SyncEngine {
                 val hlc = change.optString("hlc").takeIf { it.isNotBlank() }
                     ?: throw IOException("The sync service returned a change without a clock.")
                 SyncRecorder.observeRemote(context, hlc)
+                if (change.optString("module") == "prefs") continue
                 val row = SyncEntityRow(
                     accountId = accountId,
                     module = change.optString("module"),
@@ -232,7 +238,11 @@ object SyncEngine {
         }
     }
 
-    private fun applyLegacyChange(context: Context, accountId: String, row: SyncEntityRow) {
+    private suspend fun applyLegacyChange(context: Context, accountId: String, row: SyncEntityRow) {
+        if (row.module == "podcast") {
+            PodcastSync.apply(context, row)
+            return
+        }
         when (row.module to row.kind) {
             "video" to "favorite" ->
                 StorageUtils.applySyncedFavorite(context, accountId, row.entityId, row.payload, row.deleted)
@@ -250,12 +260,6 @@ object SyncEngine {
                 StorageUtils.applySyncedWatchedEpisode(context, accountId, row.entityId, row.payload, row.deleted)
             "video" to "progress" ->
                 StorageUtils.applySyncedPlaybackProgress(context, accountId, row.entityId, row.payload, row.deleted)
-            "prefs" to "setting" -> when (row.entityId) {
-                "theme" -> if (!row.deleted) ThemeManager(context).applySynced(row.payload ?: throw IOException("Missing theme payload."))
-                "home" -> if (!row.deleted) HomeSettings.applySynced(context, row.payload ?: throw IOException("Missing Home settings payload."))
-                "weather" -> if (!row.deleted) WeatherRepository.applySynced(context, row.payload ?: throw IOException("Missing weather payload."))
-                else -> StorageUtils.applySyncedPreference(context, accountId, row.entityId, row.payload, row.deleted)
-            }
             "account" to "profile" -> if (row.entityId == "local_name" && !row.deleted) {
                 ProfileStore.applySynced(context, row.payload ?: throw IOException("Missing profile payload."))
             }
@@ -293,6 +297,7 @@ object SyncScheduler {
 class PlatformSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
         SyncEngine.synchronize(applicationContext)
+        PodcastSync.refreshPlaceholders(applicationContext)
         Result.success()
     } catch (e: SyncRejectedException) {
         SyncEngine.recordError(applicationContext, e.reason)

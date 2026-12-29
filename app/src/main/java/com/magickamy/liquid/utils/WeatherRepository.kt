@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import com.magickamy.liquid.core.sync.SyncRecorder
 import java.util.concurrent.TimeUnit
 
 data class WeatherInfo(val temperature: Int, val code: Int, val isDay: Boolean, val city: String?) {
@@ -148,7 +147,6 @@ object WeatherRepository {
             .putFloat("manual_lat", city.latitude).putFloat("manual_lon", city.longitude)
             .putLong("weather_at", 0L).apply()
         changes++
-        SyncRecorder.preference(context, "weather", syncPayload(context))
     }
 
     internal fun notifyChanged() { changes++ }
@@ -158,7 +156,6 @@ object WeatherRepository {
             .remove("manual_city").remove("manual_lat").remove("manual_lon")
             .putLong("weather_at", 0L).putLong("location_at", 0L).apply()
         changes++
-        SyncRecorder.preference(context, "weather", syncPayload(context))
     }
 
     internal fun resetSyncedSettings(context: Context) {

@@ -87,6 +87,27 @@ export function validateSyncOps(
   return { ops, applied: [...applied], rejected, lastSequence: last };
 }
 
+/** Watching and listening history keeps this many recent entries in each field. */
+const HISTORY_LIMIT = 10;
+
+/**
+ * Removes stored settings (they stay on their device) and history beyond the limit.
+ * Removal tombstones are capped the same way.
+ */
+async function prune(db: Env["DB"], userId: string): Promise<void> {
+  const data = "CASE WHEN json_valid(payload) THEN payload ELSE '{}' END";
+  await db.batch([
+    db.prepare("DELETE FROM entities WHERE user_id=? AND module='prefs'").bind(userId),
+    db.prepare(
+      "DELETE FROM entities WHERE rowid IN (SELECT rowid FROM (SELECT rowid, ROW_NUMBER() OVER (" +
+      `PARTITION BY module, kind, deleted, COALESCE(json_extract(${data},'$.type'), json_extract(${data},'$.content_type'), '') ` +
+      `ORDER BY COALESCE(json_extract(${data},'$.updated_at'), json_extract(${data},'$.watched_at'), json_extract(${data},'$.created_at'), 0) DESC, hlc DESC` +
+      ") AS position FROM entities WHERE user_id=? AND ((module='video' AND kind IN ('progress','watched')) " +
+      "OR (module='podcast' AND kind IN ('episode_state','listen_event')))) WHERE position>?)")
+      .bind(userId, HISTORY_LIMIT),
+  ]);
+}
+
 export async function sync(env: Env, auth: Auth, body: { device_id?: string; protocol_version?: number; cursor?: string | number; ops?: Op[] }) {
   if (body.device_id !== auth.deviceId) throw new HttpError(403, "device_mismatch");
   if (body.protocol_version !== PROTOCOL_VERSION) throw new HttpError(426, "protocol_version");
@@ -120,6 +141,8 @@ export async function sync(env: Env, auth: Auth, body: { device_id?: string; pro
         .bind(chunk.length, auth.userId, auth.userId, auth.deviceId, nonce),
     ];
     for (const op of chunk) {
+      // Older app builds still send settings: acknowledge them without storing anything.
+      if (op.module === "prefs") continue;
       const policy = policyFor(op.module, op.kind)!;
       const incomingDeleted = op.deleted ? 1 : 0;
       const incomingPayload = op.deleted ? null : op.payload ?? null;
@@ -148,6 +171,8 @@ export async function sync(env: Env, auth: Auth, body: { device_id?: string; pro
   }
   await db.prepare("UPDATE devices SET last_seen_at=? WHERE user_id=? AND id=?")
     .bind(now, auth.userId, auth.deviceId).run();
+
+  await prune(db, auth.userId);
 
   const rows = await db.prepare(
     "SELECT module, kind, entity_id, hlc, deleted, payload_version, payload, seq, device_id FROM entities WHERE user_id=? AND seq>? ORDER BY seq LIMIT ?")

@@ -30,7 +30,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -108,7 +110,7 @@ internal fun NowPlayingCard(now: NowPlaying, onOpenOwnPlayer: () -> Unit, modifi
         value = withContext(Dispatchers.IO) { lyrics(now.title, now.artist) }
     }
     val index = lines.indexOfLast { it.first <= now.position }
-    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.Black)
+    BoxWithConstraints(modifier.aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.Black)
         .clickable {
             if (now.controller.packageName == context.packageName) onOpenOwnPlayer()
             else runCatching {
@@ -116,24 +118,36 @@ internal fun NowPlayingCard(now: NowPlaying, onOpenOwnPlayer: () -> Unit, modifi
                     context.packageManager.getLaunchIntentForPackage(now.controller.packageName))
             }
         }) {
+        val small = maxWidth < 170.dp
+        // Blur only behind lyrics; otherwise the artwork stays sharp.
+        val showingLyrics = lines.isNotEmpty()
         now.art?.let { art ->
-            val soft = remember(now.title, art.generationId) { gaussian(art).asImageBitmap() }
-            Image(soft, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            val shown = remember(now.title, art.generationId, showingLyrics) {
+                (if (showingLyrics) gaussian(art) else art).asImageBitmap()
+            }
+            Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.High)
         }
-        Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).padding(14.dp),
+        // Lyrics need an even dim; bare artwork only darkens behind the title and the button.
+        val scrim = if (showingLyrics) SolidColor(Color.Black.copy(alpha = 0.45f)) else Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.65f), 0.35f to Color.Transparent,
+            0.7f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))
+        Column(Modifier.fillMaxSize().background(scrim).padding(if (small) 6.dp else 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(now.title, Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
-                color = Color.White, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.Center)
-            Text(now.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
+                color = Color.White, fontSize = if (small) 11.sp else 14.sp, maxLines = 1,
+                textAlign = TextAlign.Center)
+            if (!small) Text(now.artist, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Crossfade(index, Modifier.weight(1f).fillMaxWidth(), label = "lyric") { i ->
-                FittedLyric(lines.getOrNull(i)?.second.orEmpty(), lines.getOrNull(i + 1)?.second.orEmpty())
+                if (showingLyrics) FittedLyric(lines.getOrNull(i)?.second.orEmpty(),
+                    lines.getOrNull(i + 1)?.second.orEmpty())
             }
-            Text(if (now.playing) "❚❚" else "▶", color = Color.White, fontSize = 20.sp,
+            Text(if (now.playing) "❚❚" else "▶", color = Color.White,
+                fontSize = if (small) 13.sp else 20.sp,
                 modifier = Modifier.clickable {
                     now.controller.transportControls.run { if (now.playing) pause() else play() }
-                }.padding(8.dp))
+                }.padding(if (small) 3.dp else 8.dp))
         }
     }
 }

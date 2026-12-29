@@ -16,6 +16,7 @@ import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
+import com.magickamy.liquid.core.sync.HISTORY_LIMIT
 
 @Entity(tableName = "podcast_shows", indices = [Index("title")])
 data class PodcastEntity(
@@ -244,11 +245,69 @@ interface PodcastDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putRecommendationEvent(event: PodcastRecommendationEventEntity)
 
-    @Query("SELECT * FROM podcast_recommendation_events ORDER BY createdAtMs DESC LIMIT 500")
+    @Query("SELECT * FROM podcast_recommendation_events ORDER BY createdAtMs DESC")
     suspend fun recommendationEvents(): List<PodcastRecommendationEventEntity>
 
-    @Query("DELETE FROM podcast_recommendation_events WHERE createdAtMs < :cutoffMs")
-    suspend fun pruneRecommendationEvents(cutoffMs: Long)
+    @Query("DELETE FROM podcast_recommendation_events WHERE eventId NOT IN (SELECT eventId FROM (SELECT eventId FROM podcast_recommendation_events WHERE feedKey LIKE 'audiobook:%' ORDER BY createdAtMs DESC, eventId DESC LIMIT $HISTORY_LIMIT)) AND eventId NOT IN (SELECT eventId FROM (SELECT eventId FROM podcast_recommendation_events WHERE feedKey NOT LIKE 'audiobook:%' ORDER BY createdAtMs DESC, eventId DESC LIMIT $HISTORY_LIMIT))")
+    suspend fun trimRecommendationEvents()
+
+    @Transaction
+    suspend fun addRecommendationEvent(event: PodcastRecommendationEventEntity) {
+        putRecommendationEvent(event)
+        trimRecommendationEvents()
+    }
+
+    @Query("SELECT EXISTS(SELECT 1 FROM podcast_recommendation_events WHERE feedKey = :feedKey AND action = :action AND createdAtMs = :createdAtMs)")
+    suspend fun hasRecommendationEvent(feedKey: String, action: String, createdAtMs: Long): Boolean
+
+    @Query("DELETE FROM podcast_episode_state WHERE episodeKey NOT IN (SELECT episodeKey FROM (SELECT s.episodeKey FROM podcast_episode_state s LEFT JOIN podcast_episodes e ON e.episodeKey = s.episodeKey LEFT JOIN podcast_shows p ON p.feedKey = e.feedKey WHERE COALESCE(p.contentType, 'PODCAST') = 'AUDIOBOOK' ORDER BY s.updatedAtMs DESC LIMIT $HISTORY_LIMIT)) AND episodeKey NOT IN (SELECT episodeKey FROM (SELECT s.episodeKey FROM podcast_episode_state s LEFT JOIN podcast_episodes e ON e.episodeKey = s.episodeKey LEFT JOIN podcast_shows p ON p.feedKey = e.feedKey WHERE COALESCE(p.contentType, 'PODCAST') != 'AUDIOBOOK' ORDER BY s.updatedAtMs DESC LIMIT $HISTORY_LIMIT))")
+    suspend fun trimEpisodeStates()
+
+    @Transaction
+    suspend fun saveEpisodeState(state: PodcastEpisodeStateEntity) {
+        putEpisodeState(state)
+        trimEpisodeStates()
+    }
+
+    @Query("SELECT * FROM podcast_subscriptions")
+    suspend fun allSubscriptions(): List<PodcastSubscriptionEntity>
+
+    @Query("SELECT * FROM podcast_episode_state")
+    suspend fun allEpisodeStates(): List<PodcastEpisodeStateEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertEpisodeIfMissing(episode: PodcastEpisodeEntity)
+
+    @Query("SELECT * FROM podcast_shows WHERE refreshedAtMs = 0 AND feedUrl != ''")
+    suspend fun placeholderShows(): List<PodcastEntity>
+
+    @Query("SELECT * FROM podcast_shows")
+    fun observeAllShows(): Flow<List<PodcastEntity>>
+
+    @Query("DELETE FROM podcast_subscriptions")
+    suspend fun clearSubscriptions()
+
+    @Query("DELETE FROM podcast_episode_state")
+    suspend fun clearEpisodeStates()
+
+    @Query("DELETE FROM podcast_recommendation_events")
+    suspend fun clearRecommendationEvents()
+
+    @Query("DELETE FROM podcast_playlists")
+    suspend fun clearPlaylists()
+
+    @Query("DELETE FROM podcast_playlist_episodes")
+    suspend fun clearPlaylistEpisodes()
+
+    @Transaction
+    suspend fun clearUserData() {
+        clearSubscriptions()
+        clearEpisodeStates()
+        clearRecommendationEvents()
+        clearQueue()
+        clearPlaylists()
+        clearPlaylistEpisodes()
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putSubscription(subscription: PodcastSubscriptionEntity)

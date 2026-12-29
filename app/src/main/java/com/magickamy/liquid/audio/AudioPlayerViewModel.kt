@@ -74,6 +74,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var repeatFolderOnConnect = false
     private var lastPersistedEpisodeKey: String? = null
     private var lastSavedMediaId: String? = null
+    private var lastObservedPosition: Pair<String, Long>? = null
     private var lastPositionSavedAtMs = 0L
     private var lastPersistedAtMs: Long = 0L
     private val _state = MutableStateFlow(AudioPlayerUiState())
@@ -477,12 +478,18 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             if (item.mediaId != lastPersistedEpisodeKey || forceProgressSave || now - lastPersistedAtMs >= 5_000L) {
                 lastPersistedEpisodeKey = item.mediaId
                 lastPersistedAtMs = now
+                val playing = player.isPlaying
                 viewModelScope.launch {
                     val track = dao.audioTrack(item.mediaId)
                     val episodeKey = track?.takeIf { it.sourceType == "PODCAST" }?.episodeKey
-                    if (episodeKey != null) {
+                    // Only real listening counts. A restored, paused queue must not
+                    // overwrite newer progress from another device.
+                    val previous = lastObservedPosition
+                    lastObservedPosition = item.mediaId to position
+                    val moved = previous?.first == item.mediaId && previous.second != position
+                    if (episodeKey != null && (playing || moved)) {
                         val completed = duration > 0L && position >= (duration - 30_000L).coerceAtLeast(0L)
-                        dao.putEpisodeState(
+                        dao.saveEpisodeState(
                             com.magickamy.liquid.feature.podcasts.data.PodcastEpisodeStateEntity(
                                 episodeKey = episodeKey,
                                 positionMs = if (position == 0L) 1L else position,
@@ -490,6 +497,7 @@ class AudioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                 updatedAtMs = now,
                             ),
                         )
+                        if (!playing) com.magickamy.liquid.core.sync.SyncScheduler.enqueue(getApplication())
                     }
                 }
             }
