@@ -1,5 +1,6 @@
 package com.magickamy.liquid.screens
 
+import androidx.compose.ui.focus.focusProperties
 import com.magickamy.liquid.audio.collectNowPlaying
 import android.content.Intent
 import android.net.Uri
@@ -141,7 +142,6 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
     val context = LocalContext.current
     val audioPlayer: AudioPlayerViewModel = viewModel()
     val audioState by audioPlayer.collectNowPlaying()
-    var bannerHeight by remember { mutableStateOf(190.dp) }
     val resumes = rememberResumeCount()
     val apps = rememberLauncherApps(resumes)
     val slides = bannerViewModel.slides
@@ -195,33 +195,25 @@ fun HomeScreen(navController: NavController, bannerViewModel: HomeBannerViewMode
             item(key = "home-hero") {
                 Box(Modifier.padding(horizontal = if (isTv) 0.dp else 24.dp)) {
                     val now = rememberNowPlaying()
-                    if ((isTv || landscape) && now != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 24.dp else 16.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
+                    val ownAudio = (if (isTv) audioState.isPlaying else audioState.currentMediaId != null) &&
+                        !audioState.artworkUri.isNullOrBlank()
+                    val card: (@Composable () -> Unit)? = when {
+                        now != null -> ({
                             NowPlayingCard(now, { navController.navigate(AppScreens.AudioPlayer.route) },
-                                Modifier.width(bannerHeight))
-                            Box(Modifier.weight(1f)) {
-                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom, onHeroHeightChanged = { bannerHeight = it })
-                            }
-                        }
-                    } else if ((isTv || landscape) && (if (isTv) audioState.isPlaying else audioState.currentMediaId != null) && !audioState.artworkUri.isNullOrBlank()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(if (isTv) 24.dp else 16.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
+                                Modifier.fillMaxSize())
+                        })
+                        ownAudio -> ({
                             AudioArtworkGlowPanel(
                                 artworkUri = audioState.artworkUri!!,
                                 isPlaying = audioState.isPlaying,
                                 onToggle = audioPlayer::togglePlayPause,
                                 onOpen = { navController.navigate(AppScreens.AudioPlayer.route) },
-                                buttonInsideArtwork = !isTv,
-                                modifier = Modifier.width(bannerHeight),
+                                modifier = Modifier.fillMaxSize(),
                             )
-                            Box(Modifier.weight(1f)) {
-                                HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom, onHeroHeightChanged = { bannerHeight = it })
-                            }
-                        }
-                    } else {
-                        HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom)
+                        })
+                        else -> null
                     }
+                    HomeBanner(navController, bannerViewModel, maxHeight = if (isTv) null else heroRoom, card = card)
                 }
             }
             if (bannerViewModel.forYou.isNotEmpty()) item(key = "home-for-you") {
@@ -844,17 +836,18 @@ private fun AudioArtworkGlowPanel(
     isPlaying: Boolean,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
-    buttonInsideArtwork: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (buttonInsideArtwork) 0.dp else 8.dp),
-    ) {
+    // The artwork and its button are siblings so the D-pad can move between them on TV.
+    val artworkFocus = remember { FocusRequester() }
+    val buttonFocus = remember { FocusRequester() }
+    BoxWithConstraints(modifier.aspectRatio(1f)) {
+        val small = maxWidth < 170.dp
         Box(
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f)
-                .clip(RoundedCornerShape(30.dp))
+            modifier = Modifier.fillMaxSize()
+                .clip(RoundedCornerShape(if (small) 20.dp else 30.dp))
+                .focusRequester(artworkFocus)
+                .focusProperties { down = buttonFocus }
                 .tvFocusItem("home-audio-artwork")
                 .clickable(onClick = onOpen),
         ) {
@@ -866,10 +859,10 @@ private fun AudioArtworkGlowPanel(
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent, Color.Black.copy(alpha = 0.62f)))
             ))
-            if (buttonInsideArtwork) {
-                AudioArtworkPlayButton(isPlaying, onToggle, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
-            }
         }
-        if (!buttonInsideArtwork) AudioArtworkPlayButton(isPlaying, onToggle)
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = if (small) 2.dp else 10.dp)) {
+            AudioArtworkPlayButton(isPlaying, onToggle,
+                Modifier.focusRequester(buttonFocus).focusProperties { up = artworkFocus })
+        }
     }
 }
