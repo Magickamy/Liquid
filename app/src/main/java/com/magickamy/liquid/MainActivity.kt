@@ -161,6 +161,11 @@ fun MainApp() {
     var fontSettings by remember { mutableStateOf(StorageUtils.loadFontSettings(context)) }
 
     LaunchedEffect(context) {
+        // Also covers signed-out devices, which never run a sync.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.magickamy.liquid.utils.StorageUtils.trimStoredHistory(context)
+            com.magickamy.liquid.core.sync.PodcastSync.trimLocal(context)
+        }
         com.magickamy.liquid.core.sync.SyncScheduler.schedulePeriodic(context)
         com.magickamy.liquid.core.sync.SyncScheduler.enqueue(context)
         ServerSwitchEvents.switches.collect { number ->

@@ -86,6 +86,15 @@ interface SyncDao {
     @Query("SELECT * FROM sync_entities WHERE accountId = :accountId AND module = :module AND kind = :kind AND deleted = 0")
     suspend fun liveEntities(accountId: String, module: String, kind: String): List<SyncEntityRow>
 
+    @Query("SELECT * FROM sync_entities WHERE accountId = :accountId AND module = :module AND kind = :kind")
+    suspend fun entities(accountId: String, module: String, kind: String): List<SyncEntityRow>
+
+    @Query("DELETE FROM sync_entities WHERE accountId = :accountId AND module = :module AND kind = :kind AND entityId = :entityId")
+    suspend fun deleteEntity(accountId: String, module: String, kind: String, entityId: String)
+
+    @Query("DELETE FROM sync_entities WHERE accountId = :accountId AND module = 'prefs'")
+    suspend fun deletePreferenceEntities(accountId: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putEntity(row: SyncEntityRow)
 

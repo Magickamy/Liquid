@@ -1,5 +1,6 @@
 package com.magickamy.liquid.ui.podcasts
 
+import kotlinx.coroutines.flow.combine
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -53,12 +54,14 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         viewModelScope.launch {
-            dao.observeEpisodeStates().collect { rows ->
+            // A synced feed can arrive after its positions, so rebuild when either changes.
+            dao.observeEpisodeStates().combine(dao.observeAllShows()) { rows, _ -> rows }.collect { rows ->
                 val byKey = rows.associateBy { it.episodeKey }
                 val recentItems = mutableListOf<PodcastHistoryItem>()
                 for (progress in rows.asSequence().filter { it.positionMs > 0L }
                     .sortedByDescending { it.updatedAtMs }) {
                     val episode = dao.episode(progress.episodeKey) ?: continue
+                    if (episode.enclosureUrl.isBlank()) continue // still waiting for its feed
                     val show = dao.podcast(episode.feedKey) ?: continue
                     recentItems += PodcastHistoryItem(episode, show, progress)
                 }
@@ -112,7 +115,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 "${show.title} ${show.author.orEmpty()} ${show.description}",
             )
             if (topics.isNotEmpty()) {
-                dao.putRecommendationEvent(
+                dao.addRecommendationEvent(
                     com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
                         feedKey = show.feedKey,
                         action = action,
@@ -120,7 +123,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                         createdAtMs = System.currentTimeMillis(),
                     ),
                 )
-                dao.pruneRecommendationEvents(System.currentTimeMillis() - 180L * 24 * 60 * 60 * 1000)
                 if (action == "PLAY" || action == "FOLLOW") loadRecommendations()
             }
         }
@@ -133,7 +135,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 "${result.title} ${result.author.orEmpty()}",
             ) + result.discoveryTopics
             if (topics.isNotEmpty()) {
-                dao.putRecommendationEvent(
+                dao.addRecommendationEvent(
                     com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
                         feedKey = result.feedUrl?.let(com.magickamy.liquid.feature.podcasts.data.FeedKey::of)
                             ?: "itunes:${result.collectionId}",
@@ -158,7 +160,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                     "${book.title} ${book.author.orEmpty()} ${book.description} ${book.genres.joinToString(" ")}",
                 ) + book.discoveryTopics)
                 if (topics.isNotEmpty()) {
-                    dao.putRecommendationEvent(
+                    dao.addRecommendationEvent(
                         com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
                             feedKey = "audiobook:${book.id}",
                             action = "OPEN",
@@ -183,7 +185,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 "${book.title} ${book.author.orEmpty()} ${book.description} ${book.genres.joinToString(" ")}",
             ) + book.discoveryTopics)
             if (topics.isNotEmpty()) {
-                dao.putRecommendationEvent(
+                dao.addRecommendationEvent(
                     com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
                         feedKey = "audiobook:${book.id}",
                         action = "DISMISS",
@@ -199,7 +201,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
 
     fun recordTopicInterest(topic: String) {
         viewModelScope.launch {
-            dao.putRecommendationEvent(
+            dao.addRecommendationEvent(
                 com.magickamy.liquid.feature.podcasts.data.PodcastRecommendationEventEntity(
                     feedKey = "topic:$topic",
                     action = "EXPLORE",
@@ -232,7 +234,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _state.update { it.copy(busyFeedUrl = show.feedUrl, error = null, message = null) }
             try {
-                repository.subscribe(show.feedUrl)
+                recordSubscription(repository.subscribe(show.feedUrl))
                 recordInteraction(show, "FOLLOW")
                 _state.update { it.copy(busyFeedUrl = null, message = "Podcast added to your library.") }
             } catch (error: CancellationException) {
@@ -285,6 +287,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             _state.update { it.copy(busyFeedUrl = url, error = null, message = null) }
             try {
                 val key = repository.subscribe(url)
+                recordSubscription(key)
                 val show = dao.podcast(key)
                 if (show != null) recordInteraction(show, "FOLLOW")
                 val savedOffline = show?.refreshedAtMs == 0L
@@ -310,13 +313,12 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 val wasSubscribed = dao.isSubscribed(show.feedKey)
                 val resolvedKey = repository.refreshFeed(show.feedUrl)
                 if (wasSubscribed) {
-                    dao.moveSubscription(
-                        show.feedKey,
-                        com.magickamy.liquid.feature.podcasts.data.PodcastSubscriptionEntity(
-                            resolvedKey,
-                            System.currentTimeMillis(),
-                        ),
-                    )
+                    repository.moveSubscription(show.feedKey, resolvedKey)
+                    if (resolvedKey != show.feedKey) {
+                        com.magickamy.liquid.core.sync.SyncRecorder.podcast(getApplication(), "subscription",
+                            com.magickamy.liquid.core.sync.PodcastSync.entityId(show.feedKey), null, deleted = true)
+                        recordSubscription(resolvedKey)
+                    }
                 }
                 _state.update { it.copy(busyFeedUrl = null, message = "Podcast feed refreshed.") }
             } catch (error: CancellationException) {
@@ -331,6 +333,8 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             try {
                 repository.unsubscribe(feedKey)
+                com.magickamy.liquid.core.sync.SyncRecorder.podcast(getApplication(), "subscription",
+                    com.magickamy.liquid.core.sync.PodcastSync.entityId(feedKey), null, deleted = true)
                 _state.update { it.copy(message = "Podcast removed from your library.") }
             } catch (error: CancellationException) {
                 throw error
@@ -338,6 +342,14 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 _state.update { it.copy(error = error.message ?: "Could not unsubscribe") }
             }
         }
+    }
+
+    private suspend fun recordSubscription(feedKey: String) {
+        val show = dao.podcast(feedKey) ?: return
+        com.magickamy.liquid.core.sync.SyncRecorder.podcast(getApplication(), "subscription",
+            com.magickamy.liquid.core.sync.PodcastSync.entityId(feedKey),
+            com.magickamy.liquid.core.sync.PodcastSync.subscriptionPayload(show,
+                dao.allSubscriptions().firstOrNull { it.feedKey == feedKey }?.subscribedAtMs ?: return))
     }
 
     fun clearNotice() {

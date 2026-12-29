@@ -186,7 +186,7 @@ object YouTubeFeed {
         val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("recent", "[]") ?: "[]"
         val array = JSONArray(json)
         val now = System.currentTimeMillis()
-        (0 until array.length()).mapNotNull {
+        (0 until minOf(array.length(), com.magickamy.liquid.core.sync.HISTORY_LIMIT)).mapNotNull {
             val o = array.getJSONObject(it)
             val savedAt = o.optLong("saved_at", 0L)
             if (savedAt <= 0L || now - savedAt > MAX_PERSISTED_AGE_MS) return@mapNotNull null
@@ -211,7 +211,7 @@ object YouTubeFeed {
 
     private fun remember(context: Context, video: YouTubeVideo) {
         val updated = (listOf(video.copy(savedAt = System.currentTimeMillis())) +
-            recent(context).filter { it.id != video.id }).take(20)
+            recent(context).filter { it.id != video.id }).take(com.magickamy.liquid.core.sync.HISTORY_LIMIT)
         val array = JSONArray()
         updated.forEach {
             array.put(JSONObject().put("id", it.id).put("title", it.title)

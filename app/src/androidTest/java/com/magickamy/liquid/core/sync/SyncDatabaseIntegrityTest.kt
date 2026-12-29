@@ -11,7 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
 import com.magickamy.liquid.utils.AccountScopedFiles
-import com.magickamy.liquid.utils.StorageUtils
 
 @RunWith(AndroidJUnit4::class)
 class SyncDatabaseIntegrityTest {
@@ -164,36 +163,6 @@ class SyncDatabaseIntegrityTest {
             database.close()
             favorites.delete()
             AccountScopedFiles.file(context.filesDir, "favorite_groups.json", accountId).delete()
-        }
-    }
-
-    @Test
-    fun synchronizedPlaybackPreferencesAreAccountScopedAndRemoteDeletionIsRecoverable() {
-        val accountA = "preference-account-a"
-        val accountB = "preference-account-b"
-        val files = listOf("subtitle_settings.json", "video_player_settings.json", "font_settings.json")
-        try {
-            StorageUtils.applySyncedPreference(
-                context, accountA, "video_player", """{"seekTimeSeconds":20,"progressColor":-100}""", deleted = false
-            )
-            StorageUtils.applySyncedPreference(
-                context, accountA, "subtitle", """{"textColor":-1,"borderColor":0,"textSize":22.0}""", deleted = false
-            )
-            StorageUtils.applySyncedPreference(
-                context, accountA, "font", """{"fontType":"DEFAULT","englishFontType":"INTER"}""", deleted = false
-            )
-
-            val preferences = StorageUtils.preferencesForSync(context, accountA)
-            assertEquals(setOf("video_player", "subtitle", "font"), preferences.keys)
-            assertTrue(StorageUtils.preferencesForSync(context, accountB).isEmpty())
-
-            StorageUtils.applySyncedPreference(context, accountA, "font", null, deleted = true)
-            assertFalse("font" in StorageUtils.preferencesForSync(context, accountA))
-            assertFalse(AccountScopedFiles.file(context.filesDir, "font_settings.json", accountA).exists())
-            assertEquals(2, files.count { AccountScopedFiles.file(context.filesDir, it, accountA).exists() })
-        } finally {
-            files.forEach { AccountScopedFiles.file(context.filesDir, it, accountA).delete() }
-            files.forEach { AccountScopedFiles.file(context.filesDir, it, accountB).delete() }
         }
     }
 }

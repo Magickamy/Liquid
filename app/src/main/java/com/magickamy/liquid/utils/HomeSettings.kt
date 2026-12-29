@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
-import com.magickamy.liquid.core.sync.SyncRecorder
 
 /** Launcher Home preferences (kept in their own prefs file so they sync cleanly). */
 object HomeSettings {
@@ -94,6 +93,5 @@ object HomeSettings {
     }
 
     private fun recordSync(context: Context) {
-        SyncRecorder.preference(context, "home", syncPayload(context))
     }
 }

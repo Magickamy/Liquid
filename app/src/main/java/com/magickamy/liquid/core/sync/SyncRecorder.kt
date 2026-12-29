@@ -111,16 +111,15 @@ object SyncRecorder {
         record(context, accountId, "video", "watched", id, payload, deleted = !watched)
     }
 
-    fun preference(context: Context, entityId: String, payload: String, accountId: String? = PlatformAccount.storedAccountId(context)) {
-        if (accountId == null) return
-        require(entityId in setOf("subtitle", "video_player", "font", "theme", "home", "weather"))
-        record(context, accountId, "prefs", "setting", entityId, payload)
-    }
-
     fun profile(context: Context, localName: String, accountId: String? = PlatformAccount.storedAccountId(context)) {
         if (accountId == null) return
         record(context, accountId, "account", "profile", "local_name",
             JSONObject().put("local_name", localName.trim().take(24)).toString())
+    }
+
+    fun podcast(context: Context, kind: String, entityId: String, payload: String?, deleted: Boolean = false) {
+        val accountId = PlatformAccount.storedAccountId(context) ?: return
+        record(context, accountId, "podcast", kind, entityId, payload, deleted)
     }
 
     private fun members(group: FavoriteGroup): Set<Pair<String, Int>> =
