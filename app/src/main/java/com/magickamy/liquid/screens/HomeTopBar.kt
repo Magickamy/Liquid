@@ -175,17 +175,19 @@ fun HomeTopBar(navController: NavController, onApps: () -> Unit) {
                     fontSize = 12.sp, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // Clock, date, weather and the shortcuts share one row, so they sit on the same centre line.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(time, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Light, maxLines = 1)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
+                    // Measured after the capsule: on a tight screen the clock side gives way, not the icons.
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text(time, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Light, maxLines = 1)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(weekday, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium, maxLines = 1)
+                            Text(dayMonth, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        WeatherButton(navController)
                     }
-                    Spacer(Modifier.width(16.dp))
-                    WeatherButton(navController)
                     Spacer(Modifier.width(12.dp))
-                    Spacer(Modifier.weight(1f))
                     Box {
                         ShortcutCapsule(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                             val movies = stringResource(R.string.movies)
@@ -348,8 +350,11 @@ private fun MinimalIconButton(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     LaunchedEffect(focused) { onFocus(focused) }
+    // Ten shortcuts share the TV's top line with the clock and weather, so they sit a little tighter.
+    val context = LocalContext.current
+    val side = if (remember(context) { DeviceUtils.isTv(context) }) 36.dp else 40.dp
     Box(
-        modifier = Modifier.tvFocusItem(focusKey).requiredSize(40.dp)
+        modifier = Modifier.tvFocusItem(focusKey).requiredSize(side)
             .goldFocus(focused, CircleShape)
             .clip(CircleShape)
             .then(if (focused && LocalVisualStyle.current == VisualStyle.LIQUID_GLASS)
